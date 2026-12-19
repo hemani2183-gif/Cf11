@@ -1,0 +1,6 @@
+{
+  "name": "Win64 Vault",
+  "description": "Windows 64-bit gaming file and link sharing hub with Windows 11 dark Fluent glass design.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,613 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidVoteId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 192 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedOwnerEmail() {
+      return isVerified() && request.auth.token.email == 'hemani2183@gmail.com';
+    }
+
+    // Strictly locked: ONLY the verified hub owner (hemani2183@gmail.com) has admin/upload/delete privileges
+    function isAdmin() {
+      return isBootstrappedOwnerEmail();
+    }
+
+    function isValidDownloadUrl(url) {
+      return url is string
+        && url.size() >= 1
+        && url.size() <= 1000
+        && (url.matches('^https://.*') || url.matches('^/api/files/[a-zA-Z0-9_\\-]+$'));
+    }
+
+    function isValidCoverUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https://.*') || url.matches('^/gp-cover/[a-zA-Z0-9_\\-]+$') || url.matches('^/api/media/[a-zA-Z0-9_\\-]+$') || url.matches('^/api/thumb\\?url=https%3A%2F%2F.*') || url.matches('^/src/assets/images/.*') || url.matches('^/assets/.*'));
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (url == '' || url.matches('^https://.*') || url.matches('^/api/thumb\\?url=https%3A%2F%2F.*'));
+    }
+
+    function isValidReviewPhotoUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url.matches('^https://.*')
+          || url.matches('^/api/thumb\\?url=https%3A%2F%2F.*')
+          || url.matches('^/assets/avatars/[a-zA-Z0-9_\\-]+\\.(png|jpg|jpeg|webp)$')
+        );
+    }
+
+    function isValidRelease(data) {
+      return data.keys().hasAll([
+          'title',
+          'category',
+          'summary',
+          'version',
+          'targetOs',
+          'deliveryType',
+          'downloadUrl',
+          'fileSizeBytes',
+          'featured',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'category',
+          'summary',
+          'version',
+          'targetOs',
+          'coverImageUrl',
+          'deliveryType',
+          'downloadUrl',
+          'fileName',
+          'fileSizeBytes',
+          'sha256',
+          'featured',
+          'authorUid',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.category is string && data.category in ['apps', 'tools', 'builds']
+        && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1200
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 32 && data.version.matches('^[a-zA-Z0-9._\\-+]+$')
+        && data.targetOs is string && data.targetOs.size() >= 3 && data.targetOs.size() <= 60
+        && (!('coverImageUrl' in data) || isValidCoverUrl(data.coverImageUrl))
+        && data.deliveryType is string && data.deliveryType in ['upload', 'url']
+        && isValidDownloadUrl(data.downloadUrl)
+        && (!('fileName' in data) || (data.fileName is string && data.fileName.size() <= 160))
+        && data.fileSizeBytes is number && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 107374182400
+        && (!('sha256' in data) || (data.sha256 is string && data.sha256.size() <= 64 && data.sha256.matches('^([a-fA-F0-9]{64})?$')))
+        && data.featured is bool
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameReview(data) {
+      return data.keys().hasAll([
+          'gameId',
+          'authorUid',
+          'authorName',
+          'rating',
+          'comment',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gameId',
+          'authorUid',
+          'authorName',
+          'authorPhotoUrl',
+          'rating',
+          'comment',
+          'rigGpu',
+          'rigResolution',
+          'reportedFps',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 80 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && (!('authorPhotoUrl' in data) || isValidReviewPhotoUrl(data.authorPhotoUrl))
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 1000
+        && (!('rigGpu' in data) || (data.rigGpu is string && data.rigGpu.size() <= 80))
+        && (!('rigResolution' in data) || (data.rigResolution is string && data.rigResolution in ['1080p', '1440p', '4k']))
+        && (!('reportedFps' in data) || (data.reportedFps is string && data.reportedFps.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGameReviewVote(data) {
+      return data.keys().hasAll(['reviewId', 'gameId', 'authorUid', 'voteType', 'createdAt'])
+        && data.keys().hasOnly(['reviewId', 'gameId', 'authorUid', 'voteType', 'createdAt'])
+        && data.reviewId is string && isValidId(data.reviewId)
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 80 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.voteType is string && data.voteType == 'helpful'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && data.email is string && data.email.size() <= 120 && data.email == 'hemani2183@gmail.com'
+        && data.role is string && data.role == 'owner'
+        && data.createdAt is timestamp && data.createdAt == request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['avatarId', 'themeMode', 'uiScale', 'updatedAt'])
+        && data.keys().hasOnly([
+          'avatarId',
+          'themeMode',
+          'uiScale',
+          'currency',
+          'rigGpu',
+          'rigCpu',
+          'rigRamGb',
+          'rigResolution',
+          'rigHandheld',
+          'steamProfileInput',
+          'internetMbps',
+          'weeklyPlayHours',
+          'accentColor',
+          'layoutMode',
+          'showSideCharacters',
+          'updatedAt'
+        ])
+        && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 64 && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.themeMode is string && data.themeMode in ['dark', 'light']
+        && data.uiScale is number && data.uiScale >= 75 && data.uiScale <= 150
+        && (!('currency' in data) || (data.currency is string && data.currency in ['INR', 'USD', 'EUR']))
+        && (!('rigGpu' in data) || (data.rigGpu is string && data.rigGpu.size() <= 80))
+        && (!('rigCpu' in data) || (data.rigCpu is string && data.rigCpu.size() <= 80))
+        && (!('rigRamGb' in data) || (data.rigRamGb is string && data.rigRamGb.size() <= 8 && data.rigRamGb.matches('^[0-9]*$')))
+        && (!('rigResolution' in data) || (data.rigResolution is string && data.rigResolution in ['1080p', '1440p', '4k']))
+        && (!('rigHandheld' in data) || (data.rigHandheld is string && data.rigHandheld in ['desktop', 'rog-ally', 'legion-go', 'steam-deck']))
+        && (!('steamProfileInput' in data) || (data.steamProfileInput is string && data.steamProfileInput.size() <= 140))
+        && (!('internetMbps' in data) || (data.internetMbps is number && data.internetMbps >= 1 && data.internetMbps <= 10000))
+        && (!('weeklyPlayHours' in data) || (data.weeklyPlayHours is number && data.weeklyPlayHours >= 0 && data.weeklyPlayHours <= 168))
+        && (!('accentColor' in data) || (data.accentColor is string && data.accentColor in ['violet', 'emerald', 'rose', 'amber', 'cyan']))
+        && (!('layoutMode' in data) || (data.layoutMode is string && data.layoutMode in ['grid', 'compact']))
+        && (!('showSideCharacters' in data) || (data.showSideCharacters is bool))
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidUserGameList(data) {
+      return data.keys().hasAll(['ownerUid', 'gameId', 'title', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'gameId', 'title', 'status', 'updatedAt'])
+        && data.ownerUid is string && isValidId(data.ownerUid)
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 64 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.status is string && data.status in ['wishlist', 'up_next', 'playing', 'played', 'dropped']
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidDiscoveredGame(data) {
+      return data.keys().hasAll([
+          'status',
+          'id',
+          'studioId',
+          'studioName',
+          'title',
+          'year',
+          'releaseDateFallback',
+          'category',
+          'tags',
+          'reviewFallback',
+          'summary',
+          'steamAppId',
+          'coverImage',
+          'fallbackImages',
+          'price',
+          'discoveredAt',
+          'addedByUid',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'status',
+          'id',
+          'studioId',
+          'studioName',
+          'title',
+          'year',
+          'releaseDateFallback',
+          'category',
+          'tags',
+          'reviewFallback',
+          'summary',
+          'steamAppId',
+          'coverImage',
+          'heroBannerImage',
+          'fallbackImages',
+          'price',
+          'discoveredAt',
+          'addedByUid',
+          'createdAt'
+        ])
+        && data.status is string && data.status == 'verified'
+        && data.id is string && data.id.size() >= 2 && data.id.size() <= 80 && data.id.matches('^[a-z0-9_\\-]+$')
+        && data.studioId is string && data.studioId.size() >= 2 && data.studioId.size() <= 40 && data.studioId.matches('^[a-z0-9_\\-]+$')
+        && data.studioName is string && data.studioName.size() >= 1 && data.studioName.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.year is string && data.year.size() >= 4 && data.year.size() <= 10
+        && data.releaseDateFallback is string && data.releaseDateFallback.size() >= 1 && data.releaseDateFallback.size() <= 50
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.tags is list && data.tags.size() >= 1 && data.tags.size() <= 6 && data.tags[0] is string && data.tags[0].size() <= 50
+        && data.reviewFallback is string && data.reviewFallback.size() >= 1 && data.reviewFallback.size() <= 60
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.steamAppId is string && data.steamAppId.size() >= 2 && data.steamAppId.size() <= 16 && data.steamAppId.matches('^[0-9]+$')
+        && isValidPhotoUrl(data.coverImage) && data.coverImage.size() >= 1
+        && (!('heroBannerImage' in data) || isValidPhotoUrl(data.heroBannerImage))
+        && data.fallbackImages is list && data.fallbackImages.size() >= 1 && data.fallbackImages.size() <= 6 && data.fallbackImages[0] is string && data.fallbackImages[0].size() <= 500
+        && data.price is string && data.price.size() >= 1 && data.price.size() <= 40
+        && data.discoveredAt is string && data.discoveredAt.size() >= 1 && data.discoveredAt.size() <= 40
+        && data.addedByUid is string && isValidId(data.addedByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReleaseCover(data) {
+      return data.keys().hasAll(['coverId', 'dataUrl', 'mimeType', 'width', 'height', 'authorUid', 'createdAt'])
+        && data.keys().hasOnly(['coverId', 'dataUrl', 'mimeType', 'width', 'height', 'authorUid', 'createdAt'])
+        && data.coverId is string && data.coverId.size() >= 6 && data.coverId.size() <= 64 && data.coverId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.dataUrl is string && data.dataUrl.size() >= 30 && data.dataUrl.size() <= 160000 && data.dataUrl.matches('^data:image/(webp|jpeg|png);base64,[A-Za-z0-9+/=]+$')
+        && data.mimeType is string && data.mimeType in ['image/webp', 'image/jpeg', 'image/png']
+        && data.width is int && data.width >= 1 && data.width <= 1920
+        && data.height is int && data.height >= 1 && data.height <= 1080
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHiddenCatalogGame(data) {
+      return data.keys().hasAll(['gameId', 'title', 'studioName', 'status', 'hiddenByUid', 'createdAt'])
+        && data.keys().hasOnly(['gameId', 'title', 'studioName', 'status', 'hiddenByUid', 'createdAt'])
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 80 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.studioName is string && data.studioName.size() >= 1 && data.studioName.size() <= 80
+        && data.status is string && data.status == 'hidden'
+        && data.hiddenByUid is string && isValidId(data.hiddenByUid)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSquadVoteRoom(data) {
+      return data.keys().hasAll(['roomId', 'title', 'gameIds', 'creatorUid', 'creatorName', 'status', 'createdAt'])
+        && data.keys().hasOnly(['roomId', 'title', 'gameIds', 'creatorUid', 'creatorName', 'status', 'createdAt'])
+        && data.roomId is string && isValidId(data.roomId)
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.gameIds is list && data.gameIds.size() >= 1 && data.gameIds.size() <= 5 && data.gameIds[0] is string && data.gameIds[0].size() <= 80
+        && data.creatorUid is string && isValidId(data.creatorUid)
+        && data.creatorName is string && data.creatorName.size() >= 1 && data.creatorName.size() <= 60
+        && data.status is string && data.status == 'active'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSquadVote(data) {
+      return data.keys().hasAll(['roomId', 'voterUid', 'voterName', 'yesGameIds', 'noGameIds', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'voterUid', 'voterName', 'yesGameIds', 'noGameIds', 'updatedAt'])
+        && data.roomId is string && isValidId(data.roomId)
+        && data.voterUid is string && isValidId(data.voterUid)
+        && data.voterName is string && data.voterName.size() >= 1 && data.voterName.size() <= 60
+        && data.yesGameIds is list && data.yesGameIds.size() <= 5
+        && data.noGameIds is list && data.noGameIds.size() <= 5
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCuratedCollection(data) {
+      return data.keys().hasAll(['id', 'title', 'description', 'tags', 'gameIds', 'authorUid', 'authorName', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'title', 'description', 'tags', 'gameIds', 'authorUid', 'authorName', 'authorPhotoUrl', 'status', 'createdAt'])
+        && data.id is string && isValidId(data.id)
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 80
+        && data.description is string && data.description.size() >= 5 && data.description.size() <= 300
+        && data.tags is list && data.tags.size() >= 1 && data.tags.size() <= 5 && data.tags[0] is string && data.tags[0].size() <= 40
+        && data.gameIds is list && data.gameIds.size() >= 1 && data.gameIds.size() <= 20 && data.gameIds[0] is string && data.gameIds[0].size() <= 80
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
+        && (!('authorPhotoUrl' in data) || isValidReviewPhotoUrl(data.authorPhotoUrl))
+        && data.status is string && data.status == 'active'
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCuratedCollectionVote(data) {
+      return data.keys().hasAll(['collectionId', 'authorUid', 'voteType', 'createdAt'])
+        && data.keys().hasOnly(['collectionId', 'authorUid', 'voteType', 'createdAt'])
+        && data.collectionId is string && isValidId(data.collectionId)
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.voteType is string && data.voteType == 'upvote'
+        && data.createdAt is timestamp;
+    }
+
+    match /releases/{releaseId} {
+      // Public catalog browsing & downloading (zero PII stored in Release documents)
+      allow get: if isValidId(releaseId);
+      allow list: if resource.data.category in ['apps', 'tools', 'builds'];
+
+      // Strictly locked to hemani2183@gmail.com only
+      allow create: if isAdmin()
+        && isValidId(releaseId)
+        && isValidRelease(incoming())
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(releaseId)
+        && isValidRelease(incoming())
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'category',
+          'summary',
+          'version',
+          'targetOs',
+          'coverImageUrl',
+          'deliveryType',
+          'downloadUrl',
+          'fileName',
+          'fileSizeBytes',
+          'sha256',
+          'featured',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(releaseId);
+    }
+
+    match /gameReviews/{reviewId} {
+      // Publicly readable community reviews (zero email PII stored)
+      allow get: if isValidId(reviewId);
+      allow list: if resource.data.rating >= 1 && resource.data.rating <= 5;
+
+      // Any verified Google-signed-in user can submit 1 deterministic review per game
+      allow create: if isVerified()
+        && isValidId(reviewId)
+        && isValidGameReview(incoming())
+        && reviewId == incoming().gameId + '_' + request.auth.uid
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidId(reviewId)
+        && isValidGameReview(incoming())
+        && existing().authorUid == request.auth.uid
+        && incoming().authorUid == existing().authorUid
+        && incoming().gameId == existing().gameId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName',
+          'authorPhotoUrl',
+          'rating',
+          'comment',
+          'rigGpu',
+          'rigResolution',
+          'reportedFps',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(reviewId) && (
+        isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    match /gameReviewVotes/{voteId} {
+      // Publicly countable helpful review votes (zero PII stored)
+      allow get: if isValidVoteId(voteId);
+      allow list: if resource.data.voteType == 'helpful';
+
+      allow create: if isVerified()
+        && isValidVoteId(voteId)
+        && isValidGameReviewVote(incoming())
+        && voteId == incoming().reviewId + '_' + request.auth.uid
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/gameReviews/$(incoming().reviewId));
+
+      allow update: if false;
+
+      allow delete: if isValidVoteId(voteId) && (
+        isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    match /userProfiles/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create, update: if isVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming());
+      allow delete: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /userGameLists/{entryId} {
+      allow get: if isVerified()
+        && isValidId(entryId)
+        && existing().ownerUid == request.auth.uid;
+
+      allow list: if isVerified()
+        && existing().ownerUid == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidUserGameList(incoming())
+        && incoming().ownerUid == request.auth.uid
+        && entryId == request.auth.uid + '_' + incoming().gameId;
+
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isValidUserGameList(incoming())
+        && existing().ownerUid == request.auth.uid
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().gameId == existing().gameId
+        && entryId == request.auth.uid + '_' + existing().gameId;
+
+      allow delete: if isVerified()
+        && isValidId(entryId)
+        && existing().ownerUid == request.auth.uid;
+    }
+
+    match /discoveredGames/{appId} {
+      allow get: if isValidId(appId);
+      allow list: if resource.data.status == 'verified';
+
+      allow create: if isVerified()
+        && isValidId(appId)
+        && isValidDiscoveredGame(incoming())
+        && appId == incoming().steamAppId
+        && incoming().addedByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(appId);
+    }
+
+    match /releaseCovers/{coverId} {
+      allow get: if isValidId(coverId);
+      allow list: if false;
+
+      allow create: if isAdmin()
+        && isValidId(coverId)
+        && isValidReleaseCover(incoming())
+        && coverId == incoming().coverId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(coverId);
+    }
+
+    match /admins/{adminId} {
+      allow get: if isBootstrappedOwnerEmail() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list: if false;
+      allow create: if isBootstrappedOwnerEmail()
+        && isValidId(adminId)
+        && request.auth.uid == adminId
+        && isValidAdminRecord(incoming());
+      allow update, delete: if false;
+    }
+
+    match /hiddenCatalogGames/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if resource.data.status == 'hidden';
+
+      allow create: if isAdmin()
+        && isValidId(gameId)
+        && isValidHiddenCatalogGame(incoming())
+        && gameId == incoming().gameId
+        && incoming().hiddenByUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    match /squadVoteRooms/{roomId} {
+      allow get: if isValidId(roomId);
+      allow list: if resource.data.status == 'active';
+
+      allow create: if isVerified()
+        && isValidId(roomId)
+        && isValidSquadVoteRoom(incoming())
+        && roomId == incoming().roomId
+        && incoming().creatorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(roomId) && (
+        isAdmin() || (isVerified() && existing().creatorUid == request.auth.uid)
+      );
+
+      match /votes/{voterUid} {
+        allow get: if isValidId(roomId) && isValidId(voterUid);
+        allow list: if resource.data.roomId == roomId;
+
+        allow create, update: if isVerified()
+          && isValidId(roomId)
+          && isValidId(voterUid)
+          && voterUid == request.auth.uid
+          && isValidSquadVote(incoming())
+          && incoming().roomId == roomId
+          && incoming().voterUid == request.auth.uid
+          && exists(/databases/$(database)/documents/squadVoteRooms/$(roomId));
+
+        allow delete: if isVerified() && isValidId(roomId) && isValidId(voterUid) && voterUid == request.auth.uid;
+      }
+    }
+
+    match /curatedCollections/{collectionId} {
+      allow get: if isValidId(collectionId);
+      allow list: if resource.data.status == 'active';
+
+      allow create: if isVerified()
+        && isValidId(collectionId)
+        && isValidCuratedCollection(incoming())
+        && collectionId == incoming().id
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isValidId(collectionId) && (
+        isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    match /curatedCollectionVotes/{voteId} {
+      allow get: if isValidVoteId(voteId);
+      allow list: if resource.data.voteType == 'upvote';
+
+      allow create: if isVerified()
+        && isValidVoteId(voteId)
+        && isValidCuratedCollectionVote(incoming())
+        && voteId == incoming().collectionId + '_' + request.auth.uid
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/curatedCollections/$(incoming().collectionId));
+
+      allow update: if false;
+      allow delete: if isValidVoteId(voteId) && (
+        isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+  }
+}

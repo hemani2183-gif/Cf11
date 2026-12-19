@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GAMER's PARADISE — Windows 64-Bit Gaming Hub</title>
+    <meta
+      name="description"
+      content="Windows 64-bit gaming file and link sharing hub with Windows 11 dark Fluent glass design."
+    />
+    <meta property="og:title" content="GAMER's PARADISE — Windows 64-Bit Gaming Hub" />
+    <meta
+      property="og:description"
+      content="Windows 64-bit gaming file and link sharing hub with Windows 11 dark Fluent glass design."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GAMER's PARADISE — Windows 64-Bit Gaming Hub" />
+    <meta
+      name="twitter:description"
+      content="Windows 64-bit gaming file and link sharing hub with Windows 11 dark Fluent glass design."
+    />
+    <meta name="theme-color" content="#121118" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="PARADISE" />
+    <link rel="icon" href="/favicon.ico?v=2" sizes="any" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg?v=2" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('gp_user_prefs_v1');
+          if (raw) {
+            var prefs = JSON.parse(raw);
+            if (prefs.themeMode === 'light') {
+              document.documentElement.classList.remove('dark');
+            } else {
+              document.documentElement.classList.add('dark');
+            }
+            var scale = Number(prefs.uiScale);
+            if (scale >= 75 && scale <= 150) {
+              document.documentElement.style.fontSize = (16 * scale) / 100 + 'px';
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[#F4F5FB] text-slate-900 dark:bg-[#121118] dark:text-[#F8FAFC] antialiased selection:bg-[#8B5CF6]/30 selection:text-slate-900 dark:selection:text-white transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

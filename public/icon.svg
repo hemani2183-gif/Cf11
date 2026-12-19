@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="gp-ring" x1="32" y1="32" x2="480" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE" />
+      <stop offset="50%" stop-color="#A855F7" />
+      <stop offset="100%" stop-color="#FF2E93" />
+    </linearGradient>
+    <radialGradient id="gp-core" cx="185" cy="170" r="320" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F43F5E" />
+      <stop offset="48%" stop-color="#9333EA" />
+      <stop offset="100%" stop-color="#0EA5E9" />
+    </radialGradient>
+    <linearGradient id="gp-shine" x1="256" y1="54" x2="256" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.46" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="gp-core-clip">
+      <circle cx="256" cy="256" r="202" />
+    </clipPath>
+    <g id="gp-letters">
+      <!-- Bold geometric G -->
+      <path d="M188 244 H253 V293 C240 315 215 328 184 328 C140 328 110 298 110 256 C110 214 140 184 184 184 C213 184 236 196 248 216 L220 233 C213 221 200 214 184 214 C159 214 143 231 143 256 C143 281 159 298 184 298 C201 298 214 290 220 276 V272 H188 V244 Z" />
+      <!-- Bold geometric P -->
+      <path fill-rule="evenodd" d="M277 187 H344 C377 187 399 206 399 235 C399 264 377 283 344 283 H310 V325 H277 V187 Z M310 215 V255 H341 C357 255 366 247 366 235 C366 223 357 215 341 215 H310 Z" />
+    </g>
+  </defs>
+
+  <!-- Outer bright gradient ring -->
+  <circle cx="256" cy="256" r="246" fill="url(#gp-ring)" />
+
+  <!-- Crisp inner dark separator + vibrant circular core -->
+  <circle cx="256" cy="256" r="220" fill="#120E1D" />
+  <circle cx="256" cy="256" r="202" fill="url(#gp-core)" />
+
+  <!-- Glossy upper specular highlight -->
+  <g clip-path="url(#gp-core-clip)">
+    <ellipse cx="256" cy="148" rx="154" ry="86" fill="url(#gp-shine)" />
+  </g>
+
+  <!-- Dark purple-indigo outline + crisp white GP monogram -->
+  <use href="#gp-letters" stroke="#2D1654" stroke-opacity="0.72" stroke-width="14" stroke-linejoin="round" stroke-linecap="round" />
+  <use href="#gp-letters" fill="#FFFFFF" />
+</svg>

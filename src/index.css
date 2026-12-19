@@ -1,0 +1,891 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: 'Outfit', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  :root {
+    --gp-accent-1: #7c3aed;
+    --gp-accent-2: #0ea5e9;
+    --gp-accent-glow: rgba(124, 58, 237, 0.28);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: #F4F5FB;
+    color: #0F172A;
+    scroll-behavior: smooth;
+    transition: background-color 250ms ease, color 250ms ease;
+  }
+
+  html.dark {
+    background-color: #100F18;
+    color: #F8FAFC;
+  }
+
+  html.dark.gp-oled {
+    background-color: #000000;
+    color: #F8FAFC;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  body {
+    letter-spacing: 0.005em;
+  }
+}
+
+/* Adaptive Chroma & Dual-Theme Fluent Mica Surfaces */
+.fluent-mica {
+  background:
+    radial-gradient(1080px 540px at 12% -6%, color-mix(in srgb, var(--gp-accent-1) 14%, transparent), transparent 60%),
+    radial-gradient(920px 520px at 88% 4%, color-mix(in srgb, var(--gp-accent-2) 12%, transparent), transparent 58%),
+    radial-gradient(760px 440px at 48% 44%, rgba(245, 158, 11, 0.05), transparent 65%),
+    radial-gradient(840px 480px at 82% 82%, rgba(16, 185, 129, 0.05), transparent 60%),
+    #F4F5FB;
+  transition: background 700ms ease;
+}
+
+html.dark .fluent-mica {
+  background:
+    radial-gradient(1100px 560px at 14% -8%, color-mix(in srgb, var(--gp-accent-1) 24%, transparent), transparent 60%),
+    radial-gradient(920px 520px at 86% 6%, color-mix(in srgb, var(--gp-accent-2) 17%, transparent), transparent 58%),
+    radial-gradient(760px 440px at 50% 48%, rgba(16, 185, 129, 0.06), transparent 65%),
+    radial-gradient(860px 480px at 18% 86%, rgba(244, 63, 94, 0.06), transparent 60%),
+    #100F18;
+  transition: background 700ms ease;
+}
+
+html.dark.gp-oled .fluent-mica {
+  background:
+    radial-gradient(980px 500px at 14% -8%, color-mix(in srgb, var(--gp-accent-1) 18%, transparent), transparent 56%),
+    radial-gradient(860px 480px at 88% 4%, color-mix(in srgb, var(--gp-accent-2) 12%, transparent), transparent 54%),
+    #000000;
+}
+
+/* Tactile Micro-Grain Noise + Slow-Breathing Ambient Mesh Canvas */
+.gp-noise-canvas::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+html.dark .gp-noise-canvas::before {
+  opacity: 0.036;
+}
+
+@keyframes gpMeshBreathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.85;
+  }
+  50% {
+    transform: translate3d(18px, -12px, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+.gp-ambient-mesh {
+  position: fixed;
+  inset: -12% -8% auto -8%;
+  height: 75vh;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 22% 28%, color-mix(in srgb, var(--gp-accent-1) 18%, transparent), transparent 46%),
+    radial-gradient(circle at 78% 22%, color-mix(in srgb, var(--gp-accent-2) 15%, transparent), transparent 48%);
+  filter: blur(56px);
+  animation: gpMeshBreathe 14s ease-in-out infinite;
+}
+
+html:not(.dark) .gp-ambient-mesh {
+  opacity: 0.45;
+}
+
+/* Liquid Glass Layering: Translucent blur, 1px top-edge specular edge & inner depth shadows */
+.fluent-acrylic {
+  background-color: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border: 1px solid rgba(109, 40, 217, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -1px 0 rgba(15, 23, 42, 0.04);
+}
+
+html.dark .fluent-acrylic {
+  background-color: rgba(22, 19, 34, 0.76);
+  backdrop-filter: blur(24px) saturate(155%);
+  -webkit-backdrop-filter: blur(24px) saturate(155%);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45);
+}
+
+html.dark.gp-oled .fluent-acrylic {
+  background-color: rgba(8, 8, 12, 0.84);
+  border-color: rgba(255, 255, 255, 0.10);
+}
+
+.fluent-acrylic-elevated {
+  background-color: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(28px) saturate(175%);
+  -webkit-backdrop-filter: blur(28px) saturate(175%);
+  border: 1px solid rgba(109, 40, 217, 0.22);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 24px 60px -16px rgba(15, 23, 42, 0.25);
+}
+
+html.dark .fluent-acrylic-elevated {
+  background-color: rgba(26, 22, 40, 0.88);
+  backdrop-filter: blur(30px) saturate(175%);
+  -webkit-backdrop-filter: blur(30px) saturate(175%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 28px 68px -12px rgba(0, 0, 0, 0.82);
+}
+
+html.dark.gp-oled .fluent-acrylic-elevated {
+  background-color: rgba(10, 10, 14, 0.94);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.purple-glow-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.65),
+    0 2px 6px rgba(15, 23, 42, 0.06),
+    0 14px 36px -12px color-mix(in srgb, var(--gp-accent-1) 22%, transparent);
+  transition: box-shadow 500ms ease, border-color 400ms ease;
+}
+
+html.dark .purple-glow-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 0 0 1px color-mix(in srgb, var(--gp-accent-1) 24%, rgba(168, 85, 247, 0.16)),
+    0 16px 46px -10px color-mix(in srgb, var(--gp-accent-1) 36%, transparent);
+}
+
+.adaptive-hero-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 4px 16px rgba(15, 23, 42, 0.08),
+    0 22px 54px -14px var(--gp-accent-glow);
+  border-color: color-mix(in srgb, var(--gp-accent-1) 32%, rgba(148, 163, 184, 0.25));
+  transition: box-shadow 650ms cubic-bezier(0.16, 1, 0.3, 1), border-color 650ms ease;
+}
+
+html.dark .adaptive-hero-panel {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    0 0 0 1px color-mix(in srgb, var(--gp-accent-1) 42%, transparent),
+    0 24px 64px -12px var(--gp-accent-glow);
+  border-color: color-mix(in srgb, var(--gp-accent-1) 48%, rgba(255, 255, 255, 0.12));
+}
+
+.studio-tile {
+  background: linear-gradient(155deg, rgba(36, 31, 58, 0.92), rgba(20, 17, 33, 0.96));
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid rgba(109, 40, 217, 0.28);
+  box-shadow:
+    0 8px 20px -6px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), border-color 240ms ease, box-shadow 260ms ease;
+}
+
+html.dark .studio-tile {
+  background: linear-gradient(155deg, rgba(44, 34, 68, 0.74), rgba(18, 16, 28, 0.90));
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid rgba(192, 132, 252, 0.22);
+  box-shadow:
+    0 8px 24px -8px rgba(0, 0, 0, 0.55),
+    0 0 22px -6px rgba(139, 92, 246, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+html.dark.gp-oled .studio-tile {
+  background: linear-gradient(155deg, rgba(20, 18, 28, 0.92), rgba(4, 4, 8, 0.98));
+}
+
+.studio-tile:hover {
+  transform: translate3d(0, -3px, 0) scale(1.02);
+  border-color: color-mix(in srgb, var(--gp-accent-1) 75%, transparent);
+  box-shadow:
+    0 14px 28px -6px var(--gp-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+html.dark .studio-tile:hover {
+  border-color: color-mix(in srgb, var(--gp-accent-1) 80%, #ffffff 20%);
+  box-shadow:
+    0 14px 32px -6px rgba(0, 0, 0, 0.68),
+    0 0 34px var(--gp-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.studio-tile-active {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--gp-accent-1) 88%, #000), rgba(30, 22, 54, 0.98));
+  border-color: var(--gp-accent-1);
+  box-shadow:
+    0 12px 28px -4px var(--gp-accent-glow),
+    0 0 24px var(--gp-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease;
+}
+
+html.dark .studio-tile-active {
+  background: linear-gradient(155deg, color-mix(in srgb, var(--gp-accent-1) 46%, rgba(20, 17, 36, 0.92)), rgba(26, 20, 44, 0.94));
+  border-color: color-mix(in srgb, var(--gp-accent-1) 85%, #ffffff 15%);
+  box-shadow:
+    0 12px 34px -4px var(--gp-accent-glow),
+    0 0 40px var(--gp-accent-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.26);
+}
+
+.gp-accent-bg {
+  background-color: var(--gp-accent-1);
+}
+
+.gp-accent-text {
+  color: var(--gp-accent-1);
+}
+
+.gp-accent-border {
+  border-color: color-mix(in srgb, var(--gp-accent-1) 50%, transparent);
+}
+
+/* Studio SVG marks keep crisp white silhouettes on dark tiles */
+html:not(.dark) .studio-tile .studio-svg-adapt {
+  color: #1E1B4B;
+}
+
+html:not(.dark) .studio-tile-active .studio-svg-adapt {
+  color: #4C1D95;
+}
+
+/* Smooth GPU-composited 3D perspective & card animations */
+@keyframes gpPageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gpPanelPop {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes gpFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes gpSoftReveal {
+  from {
+    opacity: 0.35;
+    transform: scale(1.02);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes gpHero3dSlide {
+  from {
+    opacity: 0;
+    transform: perspective(1200px) rotateY(-4deg) translate3d(16px, 0, -24px) scale(0.98);
+    filter: saturate(0.88);
+  }
+  to {
+    opacity: 1;
+    transform: perspective(1200px) rotateY(0deg) translate3d(0, 0, 0) scale(1);
+    filter: saturate(1);
+  }
+}
+
+@keyframes gpKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.075) translate3d(-1.2%, -0.8%, 0);
+  }
+}
+
+@keyframes gpProgressSweep {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes gpShimmerSweep {
+  0% {
+    background-position: -220% 0;
+  }
+  100% {
+    background-position: 220% 0;
+  }
+}
+
+@keyframes gpWheelPinTick {
+  0%, 100% {
+    transform: translateX(-50%) rotate(0deg);
+  }
+  35% {
+    transform: translateX(-50%) rotate(-16deg) scale(1.08);
+  }
+  70% {
+    transform: translateX(-50%) rotate(8deg);
+  }
+}
+
+@keyframes gpWishlistPop {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes gpMicroBurst {
+  0% {
+    opacity: 0.85;
+    transform: scale(0.5);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+.gp-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.14) 25%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.14) 75%
+  );
+  background-size: 220% 100%;
+  animation: gpShimmerSweep 1.5s linear infinite;
+}
+
+html.dark .gp-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(192, 132, 252, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 220% 100%;
+}
+
+.animate-page-enter {
+  animation: gpPageEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-panel-pop {
+  animation: gpPanelPop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up {
+  animation: gpFadeUp 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-soft-reveal {
+  animation: gpSoftReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-hero-3d {
+  animation:
+    gpHero3dSlide 560ms cubic-bezier(0.16, 1, 0.3, 1) both,
+    gpKenBurns 7500ms ease-out 300ms forwards;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.animate-progress-sweep {
+  transform-origin: left center;
+  animation: gpProgressSweep 5200ms linear forwards;
+}
+
+.gp-wheel-pin-ticking {
+  animation: gpWheelPinTick 190ms ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.gp-wishlist-target-pop {
+  animation: gpWishlistPop 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gp-card-3d {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease;
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+.gp-card-3d:hover {
+  transform: perspective(950px) rotateX(var(--gp-rx, 1.5deg)) rotateY(var(--gp-ry, 0deg)) translate3d(0, -4px, 0);
+}
+
+/* Subtle Diagonal Holographic Sheen on Hover */
+.gp-holo-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.gp-holo-sheen::after {
+  content: '';
+  position: absolute;
+  inset: -40%;
+  pointer-events: none;
+  z-index: 20;
+  opacity: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 38%,
+    rgba(255, 255, 255, 0.16) 49%,
+    rgba(192, 132, 252, 0.14) 52%,
+    transparent 62%
+  );
+  transform: translate3d(-45%, -10%, 0);
+  transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+
+.gp-holo-sheen:hover::after {
+  opacity: 1;
+  transform: translate3d(42%, 10%, 0);
+}
+
+/* Cursor-Tracking Spotlight Border Surface */
+.gp-spotlight-card {
+  position: relative;
+}
+
+.gp-spotlight-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    260px circle at var(--gp-mx, 50%) var(--gp-my, 50%),
+    color-mix(in srgb, var(--gp-accent-1) 85%, #ffffff 15%),
+    transparent 70%
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--gp-spot-opacity, 0);
+  transition: opacity 200ms ease;
+  pointer-events: none;
+  z-index: 15;
+}
+
+/* Edge-Masked Horizontal Rails */
+.gp-edge-mask {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0px,
+    black 28px,
+    black calc(100% - 28px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0px,
+    black 28px,
+    black calc(100% - 28px),
+    transparent 100%
+  );
+}
+
+.gp-scroll-reveal {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.992);
+  transition:
+    opacity 520ms cubic-bezier(0.16, 1, 0.3, 1),
+    transform 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.gp-scroll-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+
+.gp-no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.gp-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+html.gp-reduced-motion *,
+html.gp-reduced-motion *::before,
+html.gp-reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html.gp-reduced-motion .gp-scroll-reveal {
+  opacity: 1;
+  transform: none;
+}
+
+html.gp-reduced-motion .gp-card-3d:hover {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .gp-scroll-reveal {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ============================================================================
+   Game of the Year (GOTY) — Universal Golden Card & Hall of Fame System
+   ============================================================================ */
+
+@property --gp-gold-angle {
+  syntax: '<angle>';
+  initial-value: 135deg;
+  inherits: false;
+}
+
+@keyframes gpGoldBorderFlow {
+  0% {
+    --gp-gold-angle: 0deg;
+    background-position: 0% 50%;
+  }
+  50% {
+    --gp-gold-angle: 180deg;
+    background-position: 100% 50%;
+  }
+  100% {
+    --gp-gold-angle: 360deg;
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes gpGoldBloomPulse {
+  0%, 100% {
+    opacity: 0.62;
+    transform: scale(0.995);
+  }
+  50% {
+    opacity: 0.96;
+    transform: scale(1.01);
+  }
+}
+
+@keyframes gpGoldBadgeShimmer {
+  0% {
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  }
+  100% {
+    transform: translate3d(240%, 0, 0) skewX(-22deg);
+  }
+}
+
+/* Warm metallic gold gradient text for Hall of Fame headings */
+.gp-gold-text {
+  background: linear-gradient(
+    110deg,
+    #fff3b0 0%,
+    #ffd700 28%,
+    #f59e0b 62%,
+    #fff3b0 84%,
+    #d97706 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Light-mode legible deep burnished bronze-gold display text (WCAG AA on ivory/white) */
+html:not(.dark) .gp-gold-text {
+  background: linear-gradient(
+    110deg,
+    #78350f 0%,
+    #92400e 35%,
+    #b45309 70%,
+    #78350f 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Universal Golden Card: 1.5px-2px animated metallic gold border + layered golden bloom */
+.gp-goty-card {
+  position: relative;
+  border: 2px solid transparent !important;
+  background-image:
+    linear-gradient(160deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.92) 100%),
+    conic-gradient(from var(--gp-gold-angle), #92400e, #b45309, #d97706, #f59e0b, #d97706, #b45309, #92400e);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    0 0 0 1px rgba(180, 83, 9, 0.35),
+    0 6px 20px -4px rgba(180, 83, 9, 0.25),
+    0 14px 36px -10px rgba(217, 119, 6, 0.22);
+  animation: gpGoldBorderFlow 6s linear infinite;
+  transition:
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark .gp-goty-card {
+  background-image:
+    linear-gradient(165deg, rgba(28, 22, 13, 0.96) 0%, rgba(16, 13, 11, 0.97) 58%, rgba(23, 18, 10, 0.96) 100%),
+    conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 176, 0.24),
+    0 0 12px rgba(255, 215, 0, 0.24),
+    0 0 30px -4px rgba(245, 158, 11, 0.28),
+    0 16px 40px -12px rgba(180, 83, 9, 0.34);
+}
+
+/* Soft GPU-composited breathing bloom halo behind Golden Cards */
+.gp-goty-card::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 45%,
+    rgba(255, 215, 0, 0.24) 0%,
+    rgba(245, 158, 11, 0.14) 48%,
+    transparent 76%
+  );
+  filter: blur(12px);
+  animation: gpGoldBloomPulse 4.2s ease-in-out infinite;
+  transition: opacity 260ms ease, transform 260ms ease;
+}
+
+.gp-goty-card:hover {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 176, 0.38),
+    0 0 18px rgba(255, 215, 0, 0.44),
+    0 0 42px -2px rgba(245, 158, 11, 0.45),
+    0 22px 54px -10px rgba(180, 83, 9, 0.48);
+}
+
+html:not(.dark) .gp-goty-card:hover {
+  box-shadow:
+    0 0 0 1px rgba(245, 158, 11, 0.55),
+    0 10px 26px -4px rgba(180, 83, 9, 0.34),
+    0 20px 44px -8px rgba(245, 158, 11, 0.32);
+}
+
+.gp-goty-card:hover::after {
+  opacity: 1;
+  transform: scale(1.03);
+}
+
+/* Disable the generic purple spotlight ring on GOTY cards so gold reigns */
+.gp-goty-card.gp-spotlight-card::before {
+  background: radial-gradient(
+    260px circle at var(--gp-mx, 50%) var(--gp-my, 50%),
+    rgba(255, 243, 176, 0.85),
+    rgba(245, 158, 11, 0.35) 45%,
+    transparent 72%
+  );
+}
+
+/* Compact row variant for list mode */
+.gp-goty-card-compact {
+  border: 1.5px solid transparent !important;
+  background-image:
+    linear-gradient(95deg, rgba(255, 250, 232, 0.96) 0%, rgba(254, 243, 199, 0.9) 100%),
+    linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    0 0 14px -2px rgba(245, 158, 11, 0.28),
+    0 4px 16px -6px rgba(180, 83, 9, 0.25);
+}
+
+html.dark .gp-goty-card-compact {
+  background-image:
+    linear-gradient(95deg, rgba(30, 23, 12, 0.96) 0%, rgba(16, 13, 11, 0.96) 100%),
+    linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 176, 0.16),
+    0 0 18px -4px rgba(245, 158, 11, 0.34);
+}
+
+/* Smooth GPU-accelerated diagonal gold foil shimmer sweep on hover */
+.gp-goty-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.gp-goty-sheen::before {
+  content: '';
+  position: absolute;
+  inset: -45%;
+  pointer-events: none;
+  z-index: 21;
+  opacity: 0;
+  background: linear-gradient(
+    118deg,
+    transparent 34%,
+    rgba(255, 243, 176, 0.08) 43%,
+    rgba(255, 243, 176, 0.42) 50%,
+    rgba(255, 215, 0, 0.28) 54%,
+    rgba(245, 158, 11, 0.08) 60%,
+    transparent 68%
+  );
+  transform: translate3d(-55%, -14%, 0);
+  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+}
+
+.gp-goty-card:hover .gp-goty-sheen::before,
+.gp-goty-sheen:hover::before {
+  opacity: 1;
+  transform: translate3d(48%, 12%, 0);
+}
+
+/* Sleek metallic gold trophy badge */
+.gp-goty-badge {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #fff3b0 0%, #ffd700 38%, #f59e0b 78%, #b45309 100%);
+  color: #1f1302;
+  border: 1px solid rgba(255, 243, 176, 0.85);
+  box-shadow:
+    0 2px 10px rgba(0, 0, 0, 0.45),
+    0 0 14px rgba(255, 215, 0, 0.42);
+}
+
+.gp-goty-badge::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: translate3d(-140%, 0, 0) skewX(-22deg);
+  animation: gpGoldBadgeShimmer 4.5s ease-in-out infinite;
+}
+
+/* Subtle golden bloom frame for GOTY Game Detail Page hero banner */
+.gp-goty-hero-banner {
+  border: 2px solid transparent !important;
+  background-image:
+    linear-gradient(#0d0b14, #0d0b14),
+    conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
+  background-origin: border-box;
+  background-clip: padding-box, border-box;
+  box-shadow:
+    0 0 22px rgba(255, 215, 0, 0.28),
+    0 0 54px -8px rgba(245, 158, 11, 0.34),
+    0 20px 48px -12px rgba(0, 0, 0, 0.72);
+  animation: gpGoldBorderFlow 8s linear infinite;
+}
+
+/* Hall of Fame dark obsidian showcase container with radial golden top backlight */
+.gp-goty-section-bg {
+  background:
+    radial-gradient(ellipse 68% 42% at 50% 0%, rgba(255, 215, 0, 0.16) 0%, rgba(245, 158, 11, 0.08) 42%, transparent 74%),
+    radial-gradient(ellipse 40% 28% at 15% 10%, rgba(180, 83, 9, 0.12) 0%, transparent 70%),
+    radial-gradient(ellipse 40% 28% at 85% 10%, rgba(255, 243, 176, 0.08) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(248, 244, 232, 0.94) 100%);
+  border: 1px solid rgba(217, 119, 6, 0.34);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 20px 54px -20px rgba(180, 83, 9, 0.24);
+}
+
+html.dark .gp-goty-section-bg {
+  background:
+    radial-gradient(ellipse 70% 44% at 50% -4%, rgba(255, 215, 0, 0.2) 0%, rgba(245, 158, 11, 0.1) 36%, transparent 72%),
+    radial-gradient(ellipse 42% 30% at 12% 8%, rgba(180, 83, 9, 0.16) 0%, transparent 68%),
+    radial-gradient(ellipse 42% 30% at 88% 8%, rgba(255, 243, 176, 0.09) 0%, transparent 68%),
+    linear-gradient(180deg, rgba(16, 13, 11, 0.95) 0%, rgba(11, 9, 13, 0.97) 100%);
+  border: 1px solid rgba(255, 215, 0, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 243, 176, 0.22),
+    0 0 42px -12px rgba(245, 158, 11, 0.24),
+    0 28px 70px -22px rgba(0, 0, 0, 0.85);
+}
+
+/* Honor reduced motion preferences on all GOTY shimmer & breathing animations */
+html.gp-reduced-motion .gp-goty-card,
+html.gp-reduced-motion .gp-goty-card::after,
+html.gp-reduced-motion .gp-goty-badge::after,
+html.gp-reduced-motion .gp-goty-hero-banner {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-goty-card,
+  .gp-goty-card::after,
+  .gp-goty-badge::after,
+  .gp-goty-hero-banner {
+    animation: none !important;
+  }
+
+  .gp-goty-sheen::before {
+    transition: opacity 150ms ease !important;
+  }
+}
+

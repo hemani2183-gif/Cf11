@@ -1,0 +1,715 @@
+{
+  "entities": {
+    "Release": {
+      "title": "Release",
+      "description": "A downloadable Windows 64-bit gaming file or external release link published exclusively by the hub owner.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Display title of the Windows 64-bit release.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "description": "Catalog category for filtering.",
+          "enum": ["apps", "tools", "builds"]
+        },
+        "summary": {
+          "type": "string",
+          "description": "Release description, installation instructions, and changelog notes.",
+          "minLength": 10,
+          "maxLength": 1200
+        },
+        "version": {
+          "type": "string",
+          "description": "Semantic or build version identifier.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9._\\-+]+$"
+        },
+        "targetOs": {
+          "type": "string",
+          "description": "Supported Windows 64-bit operating system target.",
+          "minLength": 3,
+          "maxLength": 60
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "description": "Local asset path, /api/media/<coverId> uploaded image, or HTTPS image URL for the release card thumbnail.",
+          "maxLength": 500
+        },
+        "deliveryType": {
+          "type": "string",
+          "description": "Whether the release points to an uploaded server file or an external/GCS URL.",
+          "enum": ["upload", "url"]
+        },
+        "downloadUrl": {
+          "type": "string",
+          "description": "Relative server download route or HTTPS external/GCS URL.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "fileName": {
+          "type": "string",
+          "description": "Original filename of the Windows 64-bit artifact.",
+          "maxLength": 160
+        },
+        "fileSizeBytes": {
+          "type": "number",
+          "description": "File size in bytes (0 if external link size is unknown)."
+        },
+        "sha256": {
+          "type": "string",
+          "description": "Optional 64-character SHA-256 hex digest for file integrity verification.",
+          "maxLength": 64,
+          "pattern": "^([a-fA-F0-9]{64})?$"
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether this release is highlighted in the featured hero banner."
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner who published the release.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the release was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the release was last updated."
+        }
+      },
+      "required": [
+        "title",
+        "category",
+        "summary",
+        "version",
+        "targetOs",
+        "deliveryType",
+        "downloadUrl",
+        "fileSizeBytes",
+        "featured",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameReview": {
+      "title": "GameReview",
+      "description": "Verified Google-authenticated community star rating and review for a game in the developer library.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "description": "Identifier of the library game being reviewed.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the Google-signed-in reviewer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "description": "Public display name of the reviewer (no email PII stored).",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "authorPhotoUrl": {
+          "type": "string",
+          "description": "Optional HTTPS, /api/thumb proxy, or local /assets/avatars/ character portrait URL for the reviewer.",
+          "maxLength": 500
+        },
+        "rating": {
+          "type": "number",
+          "description": "Integer star rating from 1 to 5."
+        },
+        "comment": {
+          "type": "string",
+          "description": "Gamer review commentary.",
+          "minLength": 3,
+          "maxLength": 1000
+        },
+        "rigGpu": {
+          "type": "string",
+          "description": "Optional GPU stamp from reviewer's saved rig.",
+          "maxLength": 80
+        },
+        "rigResolution": {
+          "type": "string",
+          "description": "Optional resolution stamp from reviewer's saved rig.",
+          "enum": ["1080p", "1440p", "4k"]
+        },
+        "reportedFps": {
+          "type": "string",
+          "description": "Optional reported performance note (e.g. ~65 FPS High).",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the review was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the review was last updated."
+        }
+      },
+      "required": [
+        "gameId",
+        "authorUid",
+        "authorName",
+        "rating",
+        "comment",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GameReviewVote": {
+      "title": "GameReviewVote",
+      "description": "Verified Google-authenticated helpful reaction vote on a community game review (1 vote per user per review).",
+      "type": "object",
+      "properties": {
+        "reviewId": {
+          "type": "string",
+          "description": "Document ID of the target GameReview being upvoted.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Identifier of the reviewed game for bounded listing.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the voter.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "voteType": {
+          "type": "string",
+          "description": "Reaction kind.",
+          "enum": ["helpful"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the vote was cast."
+        }
+      },
+      "required": ["reviewId", "gameId", "authorUid", "voteType", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Verified owner record for administrative access.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified administrator email address.",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "description": "Assigned administrative role.",
+          "enum": ["owner"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the admin record was bootstrapped."
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Website-only gamer preferences, saved PC hardware rig, currency, and official character avatar stored per signed-in UID (zero email/phone PII).",
+      "type": "object",
+      "properties": {
+        "avatarId": {
+          "type": "string",
+          "description": "Identifier of the selected official game character avatar.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "themeMode": {
+          "type": "string",
+          "description": "Preferred hub appearance mode.",
+          "enum": ["dark", "light"]
+        },
+        "uiScale": {
+          "type": "number",
+          "description": "UI display zoom scale percentage (75 to 150)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Preferred regional storefront currency.",
+          "enum": ["INR", "USD", "EUR"]
+        },
+        "rigGpu": {
+          "type": "string",
+          "description": "Saved PC graphics card name.",
+          "maxLength": 80
+        },
+        "rigCpu": {
+          "type": "string",
+          "description": "Saved PC processor name.",
+          "maxLength": 80
+        },
+        "rigRamGb": {
+          "type": "string",
+          "description": "Saved RAM capacity in GB.",
+          "maxLength": 8,
+          "pattern": "^[0-9]*$"
+        },
+        "rigResolution": {
+          "type": "string",
+          "description": "Target display resolution for live FPS badges.",
+          "enum": ["1080p", "1440p", "4k"]
+        },
+        "rigHandheld": {
+          "type": "string",
+          "description": "Active form factor profile (desktop or handheld).",
+          "enum": ["desktop", "rog-ally", "legion-go", "steam-deck"]
+        },
+        "steamProfileInput": {
+          "type": "string",
+          "description": "Public Steam profile vanity ID or SteamID64 for library/wishlist sync.",
+          "maxLength": 140
+        },
+        "internetMbps": {
+          "type": "number",
+          "description": "Saved internet download bandwidth in Mbps (1 to 10000)."
+        },
+        "weeklyPlayHours": {
+          "type": "number",
+          "description": "Saved weekly gaming hours for backlog completion ETA (0 to 168)."
+        },
+        "accentColor": {
+          "type": "string",
+          "description": "Custom UI accent theme.",
+          "enum": ["violet", "emerald", "rose", "amber", "cyan"]
+        },
+        "layoutMode": {
+          "type": "string",
+          "description": "Catalog display layout mode.",
+          "enum": ["grid", "compact"]
+        },
+        "showSideCharacters": {
+          "type": "boolean",
+          "description": "Toggle for decorative side character renders."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when preferences were last saved."
+        }
+      },
+      "required": ["avatarId", "themeMode", "uiScale", "updatedAt"]
+    },
+    "UserGameListEntry": {
+      "title": "UserGameListEntry",
+      "description": "Personal wishlist, up-next queue, playing, played, or dropped backlog entry owned by a verified Google-signed-in gamer.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user owning this backlog entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "gameId": {
+          "type": "string",
+          "description": "Sanitized identifier of the catalog game.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the game at save time.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "status": {
+          "type": "string",
+          "description": "Backlog state.",
+          "enum": ["wishlist", "up_next", "playing", "played", "dropped"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the list entry was last updated."
+        }
+      },
+      "required": ["ownerUid", "gameId", "title", "status", "updatedAt"]
+    },
+    "DiscoveredGame": {
+      "title": "DiscoveredGame",
+      "description": "Real-world Steam-verified PC game automatically discovered via search and persisted globally for all visitors.",
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "string",
+          "description": "Verification status.",
+          "enum": ["verified"]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "studioId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "studioName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "year": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 10
+        },
+        "releaseDateFallback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "tags": {
+          "type": "array",
+          "description": "Up to 6 genre/feature tags."
+        },
+        "reviewFallback": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "steamAppId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 16,
+          "pattern": "^[0-9]+$"
+        },
+        "coverImage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "heroBannerImage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "fallbackImages": {
+          "type": "array",
+          "description": "Up to 6 verified screenshot URLs."
+        },
+        "price": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "discoveredAt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "addedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "status",
+        "id",
+        "studioId",
+        "studioName",
+        "title",
+        "year",
+        "releaseDateFallback",
+        "category",
+        "tags",
+        "reviewFallback",
+        "summary",
+        "steamAppId",
+        "coverImage",
+        "fallbackImages",
+        "price",
+        "discoveredAt",
+        "addedByUid",
+        "createdAt"
+      ]
+    },
+    "ReleaseCover": {
+      "title": "ReleaseCover",
+      "description": "Compact compressed cover artwork thumbnail uploaded by the hub owner and persisted permanently across deployments.",
+      "type": "object",
+      "properties": {
+        "coverId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dataUrl": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 160000
+        },
+        "mimeType": {
+          "type": "string",
+          "enum": ["image/webp", "image/jpeg", "image/png"]
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["coverId", "dataUrl", "mimeType", "width", "height", "authorUid", "createdAt"]
+    },
+    "HiddenCatalogGame": {
+      "title": "HiddenCatalogGame",
+      "description": "Built-in catalog game removed/hidden globally by the verified hub owner; can be restored anytime.",
+      "type": "object",
+      "properties": {
+        "gameId": {
+          "type": "string",
+          "description": "Identifier of the built-in catalog game.",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Display title of the removed game.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "studioName": {
+          "type": "string",
+          "description": "Studio or publisher display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "description": "Hidden state marker.",
+          "enum": ["hidden"]
+        },
+        "hiddenByUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the hub owner who removed the game.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the game was removed."
+        }
+      },
+      "required": ["gameId", "title", "studioName", "status", "hiddenByUid", "createdAt"]
+    },
+    "SquadVoteRoom": {
+      "title": "SquadVoteRoom",
+      "description": "Real-time co-op squad voting room for 1 to 5 candidate games.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "gameIds": { "type": "array", "description": "Up to 5 candidate game IDs." },
+        "creatorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "creatorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "status": { "type": "string", "enum": ["active"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "title", "gameIds", "creatorUid", "creatorName", "status", "createdAt"]
+    },
+    "SquadVote": {
+      "title": "SquadVote",
+      "description": "Individual member yes/no votes inside a SquadVoteRoom.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voterName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "yesGameIds": { "type": "array" },
+        "noGameIds": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "voterUid", "voterName", "yesGameIds", "noGameIds", "updatedAt"]
+    },
+    "CuratedCollection": {
+      "title": "CuratedCollection",
+      "description": "Publicly shared themed game collection curated by a signed-in user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 5, "maxLength": 300 },
+        "tags": { "type": "array" },
+        "gameIds": { "type": "array" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorPhotoUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["active"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "tags", "gameIds", "authorUid", "authorName", "status", "createdAt"]
+    },
+    "CuratedCollectionVote": {
+      "title": "CuratedCollectionVote",
+      "description": "Deterministic 1-upvote-per-user document for a public CuratedCollection.",
+      "type": "object",
+      "properties": {
+        "collectionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "voteType": { "type": "string", "enum": ["upvote"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["collectionId", "authorUid", "voteType", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/releases/{releaseId}": {
+      "schema": {
+        "$ref": "#/entities/Release"
+      },
+      "description": "Publicly readable Windows 64-bit gaming releases; strictly locked so only hemani2183@gmail.com can create, update, or delete."
+    },
+    "/gameReviews/{reviewId}": {
+      "schema": {
+        "$ref": "#/entities/GameReview"
+      },
+      "description": "Publicly readable community game reviews; verified Google-signed-in users may create/edit/delete only their own review, and the owner can moderate."
+    },
+    "/gameReviewVotes/{voteId}": {
+      "schema": {
+        "$ref": "#/entities/GameReviewVote"
+      },
+      "description": "Publicly countable helpful votes on game reviews; verified Google-signed-in users may toggle only their own deterministic vote."
+    },
+    "/userProfiles/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user preference records (website-only official character avatar, dark/light mode, UI scale 75-150%), readable and writable strictly by matching UID."
+    },
+    "/userGameLists/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/UserGameListEntry"
+      },
+      "description": "Personal wishlist, up-next queue, playing, played, and dropped backlog entries owned exclusively by matching Google-authenticated UID."
+    },
+    "/discoveredGames/{appId}": {
+      "schema": {
+        "$ref": "#/entities/DiscoveredGame"
+      },
+      "description": "Publicly readable Steam-verified games discovered via search; immutable once added by a verified user."
+    },
+    "/releaseCovers/{coverId}": {
+      "schema": {
+        "$ref": "#/entities/ReleaseCover"
+      },
+      "description": "Persistent compressed cover artwork thumbnails uploaded by the hub owner; single-document public get, never listable."
+    },
+    "/admins/{adminId}": {
+      "schema": {
+        "$ref": "#/entities/AdminRecord"
+      },
+      "description": "Private owner access registry; readable only by the owner UID and never listable."
+    },
+    "/hiddenCatalogGames/{gameId}": {
+      "schema": {
+        "$ref": "#/entities/HiddenCatalogGame"
+      },
+      "description": "Publicly listable built-in games hidden globally by the verified hub owner (hemani2183@gmail.com)."
+    },
+    "/squadVoteRooms/{roomId}": {
+      "schema": {
+        "$ref": "#/entities/SquadVoteRoom"
+      },
+      "description": "Shareable co-op squad voting rooms; publicly gettable and active-listable, creatable by verified users."
+    },
+    "/squadVoteRooms/{roomId}/votes/{voterUid}": {
+      "schema": {
+        "$ref": "#/entities/SquadVote"
+      },
+      "description": "Real-time Yes/No votes per verified squad participant keyed deterministically by voterUid."
+    },
+    "/curatedCollections/{collectionId}": {
+      "schema": {
+        "$ref": "#/entities/CuratedCollection"
+      },
+      "description": "Public themed game collections created by verified users."
+    },
+    "/curatedCollectionVotes/{voteId}": {
+      "schema": {
+        "$ref": "#/entities/CuratedCollectionVote"
+      },
+      "description": "Deterministic 1-vote-per-user upvotes on public curated collections."
+    }
+  }
+}
