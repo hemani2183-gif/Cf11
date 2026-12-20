@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ReleaseCategory } from '../types/release';
+import { HUB_NAV_ITEMS, type HubPageId } from '../types/navigation';
 import type { StudioEntry, StudioGame } from '../data/studioGames';
 import { GPLogoMark } from './GPLogoMark';
 import { usePreferences } from '../context/PreferencesContext';
@@ -25,6 +26,9 @@ interface TopBarProps {
   isSignedIn: boolean;
   userName?: string | null;
   authBusy: boolean;
+  activePage: HubPageId;
+  hasSubViewOpen?: boolean;
+  onSelectPage: (page: HubPageId) => void;
   onSelectCategory: (cat: ReleaseCategory | 'all') => void;
   onNavigateSection?: (sectionId: string, category?: ReleaseCategory | 'all') => void;
   onSelectGame: (game: StudioGame, studio: StudioEntry) => void;
@@ -40,6 +44,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   isSignedIn,
   userName,
   authBusy,
+  activePage,
+  hasSubViewOpen = false,
+  onSelectPage,
   onSelectCategory,
   onNavigateSection,
   onSelectGame,
@@ -70,73 +77,63 @@ export const TopBar: React.FC<TopBarProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [searchOpen]);
 
-  const handleNav = (
+  const handlePageClick = (
     e: React.MouseEvent<HTMLAnchorElement>,
-    sectionId: string,
-    category?: ReleaseCategory | 'all'
+    page: HubPageId
   ) => {
-    if (onNavigateSection) {
-      e.preventDefault();
-      onNavigateSection(sectionId, category);
-    } else if (category) {
-      onSelectCategory(category);
+    e.preventDefault();
+    if (page === 'apps-builds') {
+      onSelectCategory('apps');
+    } else if (page === 'home') {
+      onSelectCategory('all');
     }
+    onSelectPage(page);
   };
 
   return (
     <>
       <header className="sticky top-0 z-40 border-b border-slate-200/80 dark:border-white/[0.11] bg-white/82 dark:bg-[#100F18]/78 backdrop-blur-2xl shadow-[inset_0_-1px_0_rgba(255,255,255,0.06),0_10px_30px_-14px_rgba(0,0,0,0.45)] transition-colors duration-200">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-4 px-3 sm:px-6 py-2.5 sm:py-3">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-3 sm:px-6 py-2.5 sm:py-3">
           {/* Zone 1: Brand Wordmark + Logo */}
           <a
             href="#top"
-            onClick={(e) => handleNav(e, 'top', 'all')}
+            onClick={(e) => handlePageClick(e, 'home')}
             className="inline-flex items-center gap-2 sm:gap-2.5 font-display text-sm sm:text-base font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#A855F7]"
           >
             <GPLogoMark size="sm" />
             <span>GAMER&apos;s PARADISE</span>
           </a>
 
-          {/* Zone 2: Clean Unboxed Primary Navigation */}
+          {/* Zone 2: Clean Unboxed Primary Navigation (Desktop xl+) */}
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-6 xl:gap-8 text-sm font-medium text-slate-600 dark:text-slate-300"
+            className="hidden xl:flex items-center gap-4 2xl:gap-6 text-[13px] font-medium text-slate-600 dark:text-slate-300"
           >
-            <a
-              href="#discovery-lab"
-              onClick={(e) => handleNav(e, 'discovery-lab')}
-              className="hover:text-[#6D28D9] dark:hover:text-purple-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              Discovery Lab
-            </a>
-            <a
-              href="#goty-hall-of-fame"
-              onClick={(e) => handleNav(e, 'goty-hall-of-fame')}
-              className="gp-gold-text font-semibold hover:brightness-125 transition-all whitespace-nowrap shrink-0"
-            >
-              GOTY
-            </a>
-            <a
-              href="#studios"
-              onClick={(e) => handleNav(e, 'studios')}
-              className="hover:text-[#6D28D9] dark:hover:text-purple-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              Games
-            </a>
-            <a
-              href="#deals-news"
-              onClick={(e) => handleNav(e, 'deals-news')}
-              className="hover:text-[#6D28D9] dark:hover:text-purple-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              Deals &amp; News
-            </a>
-            <a
-              href="#catalog"
-              onClick={(e) => handleNav(e, 'catalog', 'apps')}
-              className="hover:text-[#6D28D9] dark:hover:text-purple-300 transition-colors whitespace-nowrap shrink-0"
-            >
-              Apps &amp; Builds
-            </a>
+            {HUB_NAV_ITEMS.map((item) => {
+              const isActive = !hasSubViewOpen && activePage === item.id;
+              const isGoty = item.id === 'goty';
+              return (
+                <a
+                  key={item.id}
+                  href={item.hash}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={(e) => handlePageClick(e, item.id)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 transition-all ${
+                    isGoty
+                      ? `gp-gold-text font-semibold hover:brightness-125 ${
+                          isActive
+                            ? 'after:content-[""] after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-gradient-to-r after:from-[#FFF3B0] after:via-[#FFD700] after:to-[#F59E0B]'
+                            : ''
+                        }`
+                      : isActive
+                        ? 'text-[#6D28D9] dark:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:-bottom-0.5 after:h-0.5 after:rounded-full after:bg-[#7C3AED] dark:after:bg-[#C084FC]'
+                        : 'hover:text-[#6D28D9] dark:hover:text-purple-300'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
           </nav>
 
           {/* Zone 3: Balanced Utility Cluster */}
@@ -267,6 +264,40 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
         </div>
+
+        {/* Secondary Horizontal Menu Bar for Tablet, Laptop & Mobile (< xl) */}
+        <nav
+          aria-label="Section page navigation"
+          className="xl:hidden border-t border-slate-200/70 dark:border-white/[0.07] bg-slate-50/75 dark:bg-[#0D0C14]/70"
+        >
+          <div className="mx-auto max-w-[1280px] flex items-center gap-4 sm:gap-5 px-3 sm:px-6 py-1.5 overflow-x-auto gp-no-scrollbar text-xs font-medium text-slate-600 dark:text-slate-300">
+            {HUB_NAV_ITEMS.map((item) => {
+              const isActive = !hasSubViewOpen && activePage === item.id;
+              const isGoty = item.id === 'goty';
+              return (
+                <a
+                  key={`mobile-${item.id}`}
+                  href={item.hash}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={(e) => handlePageClick(e, item.id)}
+                  className={`relative py-1 whitespace-nowrap shrink-0 transition-all ${
+                    isGoty
+                      ? `gp-gold-text font-semibold ${
+                          isActive
+                            ? 'after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-gradient-to-r after:from-[#FFF3B0] after:via-[#FFD700] after:to-[#F59E0B]'
+                            : ''
+                        }`
+                      : isActive
+                        ? 'text-[#6D28D9] dark:text-white font-semibold after:content-[""] after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-[#7C3AED] dark:after:bg-[#C084FC]'
+                        : 'hover:text-[#6D28D9] dark:hover:text-purple-300'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </div>
+        </nav>
 
         {/* Clean Expandable Search Bar (Never Squished or Overlapping) */}
         {searchOpen && (

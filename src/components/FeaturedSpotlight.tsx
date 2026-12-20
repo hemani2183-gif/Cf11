@@ -51,6 +51,7 @@ const HERO_SIDE_CHARACTERS = [
 
 interface FeaturedSpotlightProps {
   onBrowseCatalog: () => void;
+  onOpenDiscoveryLab?: () => void;
   onOpenGame: (gameId: string, studioId: string) => void;
   onQuickView?: (gameId: string, studioId: string) => void;
   onDailyHubLoaded?: (payload: DailyHubPayload) => void;
@@ -58,6 +59,7 @@ interface FeaturedSpotlightProps {
 
 export const FeaturedSpotlight: React.FC<FeaturedSpotlightProps> = ({
   onBrowseCatalog,
+  onOpenDiscoveryLab,
   onOpenGame,
   onQuickView,
   onDailyHubLoaded,
@@ -333,13 +335,20 @@ export const FeaturedSpotlight: React.FC<FeaturedSpotlightProps> = ({
               <ArrowDownToLine className="w-4 h-4 shrink-0" />
               Explore Apps &amp; Tools
             </button>
-            <a
-              href="#discovery-lab"
+            <button
+              type="button"
+              onClick={() => {
+                if (onOpenDiscoveryLab) {
+                  onOpenDiscoveryLab();
+                } else {
+                  window.location.hash = '#discovery-lab';
+                }
+              }}
               className="inline-flex items-center gap-2 rounded-lg border border-slate-300 dark:border-purple-300/25 bg-white/85 dark:bg-white/[0.08] hover:bg-slate-100 dark:hover:bg-white/[0.14] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-100 transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap shrink-0"
             >
               <Compass className="w-4 h-4 shrink-0" style={{ color: stageGoty ? '#F59E0B' : stage.palette.secondary }} />
               Discovery Lab
-            </a>
+            </button>
           </div>
         </div>
 

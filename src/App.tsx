@@ -44,6 +44,8 @@ import { CatalogSection, type SortOrder } from './components/CatalogSection';
 import { ReleaseDetailModal } from './components/ReleaseDetailModal';
 import { UploadReleaseModal } from './components/UploadReleaseModal';
 import { DesktopInstallSection } from './components/DesktopInstallSection';
+import { HomeHubDirectory } from './components/HomeHubDirectory';
+import { PcSpecsAndHardwarePage } from './components/PcSpecsAndHardwarePage';
 import { OfflineIndicator } from './components/PWAInstallButton';
 import { GameDetailPage } from './components/GameDetailPage';
 import { StudioCatalogPage } from './components/StudioCatalogPage';
@@ -60,11 +62,15 @@ import { CommandPaletteModal } from './components/CommandPaletteModal';
 import { RemoveGameConfirmModal } from './components/RemoveGameConfirmModal';
 import { SquadVotingRoomModal } from './components/SquadVotingRoomModal';
 import { CanIRunItWidget } from './components/CanIRunItWidget';
-import { ScrollReveal } from './components/ScrollReveal';
 import { FlyToWishlistOverlay } from './components/KineticPrimitives';
 import { getBestFpsSettingsCheatsheet, getUpscalerSupportTags } from './data/gameIntelligence';
 import type { DailyHubPayload } from './data/dailySpotlight';
 import type { StudioEntry, StudioGame } from './data/studioGames';
+import {
+  pageToHash,
+  resolvePageFromHashOrSection,
+  type HubPageId,
+} from './types/navigation';
 
 function parseGameIdFromLocation(): string | null {
   if (typeof window === 'undefined') return null;
@@ -93,6 +99,21 @@ function parseVoteRoomFromHash(): string | null {
   if (!hash.startsWith('#vote=')) return null;
   const id = decodeURIComponent(hash.slice('#vote='.length)).trim();
   return id || null;
+}
+
+function parsePageFromLocation(): HubPageId {
+  if (typeof window === 'undefined') return 'home';
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('wheel')) return 'discovery-lab';
+  if (params.get('winget')) return 'apps-builds';
+  const pageParam = params.get('page')?.trim();
+  if (pageParam) {
+    const resolved = resolvePageFromHashOrSection(pageParam);
+    if (resolved) return resolved;
+  }
+  const hash = window.location.hash || '';
+  if (hash.startsWith('#vote=')) return 'discovery-lab';
+  return resolvePageFromHashOrSection(hash) || 'home';
 }
 
 function parseEmbedConfigFromSearch(): { mode: 'canirunit' | 'fps'; gameId: string } | null {
@@ -135,6 +156,9 @@ function GamersParadiseShell() {
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
   const [selectedStudioId, setSelectedStudioId] = useState('rockstar');
+  const [activePage, setActivePage] = useState<HubPageId>(() => parsePageFromLocation());
+  const [gameReturnPage, setGameReturnPage] = useState<HubPageId>('games');
+  const [studioReturnPage, setStudioReturnPage] = useState<HubPageId>('games');
   const [selectedViewStudioId, setSelectedViewStudioId] = useState<string | null>(() =>
     parseStudioIdFromLocation()
   );
@@ -165,30 +189,57 @@ function GamersParadiseShell() {
   } | null>(null);
 
   useEffect(() => {
-    const onHashChange = () => {
+    const syncFromLocation = () => {
       setSelectedGameId(embedConfig ? null : parseGameIdFromLocation());
       setSelectedViewStudioId(parseStudioIdFromLocation());
       setActiveSquadRoomId(parseVoteRoomFromHash());
+      const resolvedPage = parsePageFromLocation();
+      if (!parseGameIdFromLocation() && !parseStudioIdFromLocation()) {
+        setActivePage(resolvedPage);
+      }
     };
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    window.addEventListener('hashchange', syncFromLocation);
+    window.addEventListener('popstate', syncFromLocation);
+    return () => {
+      window.removeEventListener('hashchange', syncFromLocation);
+      window.removeEventListener('popstate', syncFromLocation);
+    };
   }, [embedConfig]);
 
-  // Auto-scroll to ?wheel= / ?winget= OR deep-link from ?appId= / ?q= bookmarklet
+  // Preload dailyHub when user opens Discovery Lab directly without visiting Home first
+  useEffect(() => {
+    if (activePage !== 'discovery-lab' || dailyHub) return;
+    let cancelled = false;
+    void fetch('/api/daily-hub')
+      .then((res) => (res.ok ? (res.json() as Promise<DailyHubPayload>) : null))
+      .then((payload) => {
+        if (!cancelled && payload) {
+          setDailyHub(payload);
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [activePage, dailyHub]);
+
+  // Auto-open Discovery Lab or Apps & Builds from ?wheel= / ?winget= OR deep-link from ?appId= / ?q=
   const [handledDeepQuery, setHandledDeepQuery] = useState(false);
   useEffect(() => {
     if (embedConfig || typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('wheel')) {
+      setActivePage('discovery-lab');
       window.setTimeout(() => {
-        document.getElementById('discovery-lab')?.scrollIntoView({ behavior: 'smooth' });
-      }, 220);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }, 80);
       return;
     }
     if (params.get('winget')) {
+      setActivePage('apps-builds');
       window.setTimeout(() => {
         document.getElementById('winget-kit')?.scrollIntoView({ behavior: 'smooth' });
-      }, 220);
+      }, 120);
       return;
     }
 
@@ -319,10 +370,42 @@ function GamersParadiseShell() {
   const isViewingCatalogPage =
     selectedViewStudioId === 'all-games' || selectedViewStudio !== null;
 
+  const navigateToPage = (
+    page: HubPageId,
+    categoryOverride?: ReleaseCategory | 'all',
+    subAnchorId?: string
+  ) => {
+    if (categoryOverride) {
+      setActiveCategory(categoryOverride);
+    }
+    setSelectedGameId(null);
+    setGameOpenedFromStudioId(null);
+    setSelectedViewStudioId(null);
+    setInitialCatalogSearch('');
+    setActivePage(page);
+
+    const targetHash =
+      subAnchorId && subAnchorId !== pageToHash(page).replace('#', '')
+        ? `#${subAnchorId}`
+        : pageToHash(page);
+    if (window.location.hash !== targetHash) {
+      window.history.pushState(null, '', targetHash);
+    }
+
+    window.setTimeout(() => {
+      if (subAnchorId && document.getElementById(subAnchorId)) {
+        document.getElementById(subAnchorId)?.scrollIntoView({ behavior: 'smooth' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 50);
+  };
+
   const openStudioCatalogPage = (studioId: string | 'all-games', searchFilter = '') => {
     if (studioId !== 'all-games') {
       setSelectedStudioId(studioId);
     }
+    setStudioReturnPage(activePage === 'home' ? 'games' : activePage);
     setInitialCatalogSearch(searchFilter);
     setSelectedGameId(null);
     setGameOpenedFromStudioId(null);
@@ -331,23 +414,25 @@ function GamersParadiseShell() {
     if (window.location.hash !== targetHash) {
       window.history.pushState(null, '', targetHash);
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const closeStudioCatalogPage = (scrollToStudios = true) => {
+  const closeStudioCatalogPage = () => {
     setSelectedViewStudioId(null);
     setInitialCatalogSearch('');
+    const targetPage = studioReturnPage || 'games';
+    setActivePage(targetPage);
     if (window.location.hash.startsWith('#studio=')) {
-      window.history.pushState(null, '', scrollToStudios ? '#studios' : '#top');
+      window.history.pushState(null, '', pageToHash(targetPage));
     }
-    if (scrollToStudios) {
-      window.setTimeout(() => {
-        document.getElementById('studios')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const openGamePage = (gameId: string, studioId: string, fromViewAll = false) => {
     setSelectedStudioId(studioId);
+    if (!fromViewAll) {
+      setGameReturnPage(activePage);
+    }
     setGameOpenedFromStudioId(
       fromViewAll
         ? selectedViewStudioId === 'all-games'
@@ -360,9 +445,10 @@ function GamersParadiseShell() {
     if (window.location.hash !== targetHash) {
       window.history.pushState(null, '', targetHash);
     }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const closeGamePage = (scrollToStudios = true) => {
+  const closeGamePage = () => {
     setSelectedGameId(null);
     if (gameOpenedFromStudioId) {
       const returnStudio = gameOpenedFromStudioId;
@@ -370,34 +456,21 @@ function GamersParadiseShell() {
       openStudioCatalogPage(returnStudio);
       return;
     }
+    const targetPage = gameReturnPage || 'games';
+    setActivePage(targetPage);
     if (window.location.hash.startsWith('#game=')) {
-      window.history.pushState(null, '', scrollToStudios ? '#studios' : '#top');
+      window.history.pushState(null, '', pageToHash(targetPage));
     }
-    if (scrollToStudios) {
-      window.setTimeout(() => {
-        document.getElementById('studios')?.scrollIntoView({ behavior: 'smooth' });
-      }, 60);
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleNavigateSection = (sectionId: string, category?: ReleaseCategory | 'all') => {
-    if (category) {
-      setActiveCategory(category);
-    }
-    if (selectedGameId || selectedViewStudioId) {
-      setSelectedGameId(null);
-      setGameOpenedFromStudioId(null);
-      setSelectedViewStudioId(null);
-      setInitialCatalogSearch('');
-      window.history.pushState(null, '', `#${sectionId}`);
-    }
-    window.setTimeout(() => {
-      if (sectionId === 'top') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      } else {
-        document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth' });
-      }
-    }, 60);
+    const targetPage = resolvePageFromHashOrSection(sectionId) || 'home';
+    const isSubAnchor =
+      sectionId === 'winget-kit' ||
+      sectionId === 'hardware-lab' ||
+      sectionId === 'build-simulator';
+    navigateToPage(targetPage, category, isSubAnchor ? sectionId : undefined);
   };
 
   const showToast = (msg: string) => {
@@ -733,6 +806,9 @@ function GamersParadiseShell() {
         isSignedIn={Boolean(user)}
         userName={user?.displayName}
         authBusy={authBusy}
+        activePage={activePage}
+        hasSubViewOpen={Boolean(selectedGameEntry || isViewingCatalogPage)}
+        onSelectPage={(page) => navigateToPage(page)}
         onSelectCategory={setActiveCategory}
         onNavigateSection={handleNavigateSection}
         onSelectGame={(game, studio) => openGamePage(game.id, studio.id, false)}
@@ -797,9 +873,15 @@ function GamersParadiseShell() {
                   ? 'Back to All PC Games Catalog'
                   : gameOpenedFromStudioId
                     ? `Back to ${selectedGameEntry.studio.name} Catalog`
-                    : undefined
+                    : gameReturnPage === 'goty'
+                      ? 'Back to GOTY Hall of Fame'
+                      : gameReturnPage === 'discovery-lab'
+                        ? 'Back to Discovery Lab'
+                        : gameReturnPage === 'home'
+                          ? 'Back to Home'
+                          : undefined
               }
-              onBack={() => closeGamePage(true)}
+              onBack={() => closeGamePage()}
               onSelectGame={(similarGame, similarStudio) =>
                 openGamePage(similarGame.id, similarStudio.id, Boolean(gameOpenedFromStudioId))
               }
@@ -814,38 +896,30 @@ function GamersParadiseShell() {
             <StudioCatalogPage
               studio={selectedViewStudio}
               initialSearchQuery={initialCatalogSearch}
-              onBack={() => closeStudioCatalogPage(true)}
+              onBack={() => closeStudioCatalogPage()}
               onSelectStudio={(studioId) => openStudioCatalogPage(studioId)}
               onSelectGame={(game, studio) => openGamePage(game.id, studio.id, true)}
               onQuickView={(game, studio) => setQuickViewTarget({ game, studio })}
             />
           </div>
-        ) : (
-          <div key="home-hub" className="animate-page-enter">
-            <FeaturedSpotlight
-              onBrowseCatalog={() => {
-                setActiveCategory('apps');
-                document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
-              }}
+        ) : activePage === 'discovery-lab' ? (
+          <div key="page-discovery-lab" className="animate-page-enter">
+            <GamerDiscoveryLab
+              dailyHub={dailyHub}
+              onDailyHubRefresh={setDailyHub}
               onOpenGame={(gameId, studioId) => openGamePage(gameId, studioId, false)}
-              onQuickView={openQuickViewById}
-              onDailyHubLoaded={setDailyHub}
+              onOpenSquadRoom={(roomId) => openSquadRoom(roomId)}
             />
-
-            <ScrollReveal>
-              <GamerDiscoveryLab
-                dailyHub={dailyHub}
-                onDailyHubRefresh={setDailyHub}
-                onOpenGame={(gameId, studioId) => openGamePage(gameId, studioId, false)}
-                onOpenSquadRoom={(roomId) => openSquadRoom(roomId)}
-              />
-            </ScrollReveal>
-
+          </div>
+        ) : activePage === 'goty' ? (
+          <div key="page-goty" className="animate-page-enter">
             <GotyHallOfFameSection
               onSelectGame={(game, studio) => openGamePage(game.id, studio.id, false)}
               onQuickView={(game, studio) => setQuickViewTarget({ game, studio })}
             />
-
+          </div>
+        ) : activePage === 'games' ? (
+          <div key="page-games" className="animate-page-enter">
             <PublisherLibrarySection
               selectedStudioId={selectedStudioId}
               onSelectStudio={setSelectedStudioId}
@@ -854,44 +928,57 @@ function GamersParadiseShell() {
               onViewAllStudio={(studio) => openStudioCatalogPage(studio.id)}
               onViewAllCatalog={() => openStudioCatalogPage('all-games')}
             />
-
-            <ScrollReveal>
-              <NewsAndDealsSection />
-            </ScrollReveal>
-
-            <ScrollReveal>
-              <CatalogSection
-                releases={filteredReleases}
-                loading={loadingReleases}
-                activeCategory={activeCategory}
-                onSelectCategory={setActiveCategory}
-                searchQuery={searchQuery}
-                onSearchChange={setSearchQuery}
-                sortOrder={sortOrder}
-                onSortChange={setSortOrder}
-                onSelectRelease={(rel) => setSelectedRelease(rel)}
-                onChangeImageRelease={(rel) => {
-                  setSelectedRelease(null);
-                  setEditingRelease(rel);
-                  setFocusCover(true);
-                  setUploadOpen(true);
-                }}
-                isOwner={isOwner}
-                ownerEmail={user?.email || null}
-                seeding={seeding}
-                onSeedStarter={handleSeedStarterShowcase}
-                onOpenUpload={() => {
-                  setEditingRelease(null);
-                  setFocusCover(false);
-                  setUploadOpen(true);
-                }}
-                onSignOut={signOutUser}
-              />
-            </ScrollReveal>
-
-            <ScrollReveal>
-              <DesktopInstallSection />
-            </ScrollReveal>
+          </div>
+        ) : activePage === 'pc-hardware' ? (
+          <div key="page-pc-hardware" className="animate-page-enter">
+            <PcSpecsAndHardwarePage onNavigatePage={(page) => navigateToPage(page)} />
+          </div>
+        ) : activePage === 'deals-news' ? (
+          <div key="page-deals-news" className="animate-page-enter">
+            <NewsAndDealsSection />
+          </div>
+        ) : activePage === 'apps-builds' ? (
+          <div key="page-apps-builds" className="animate-page-enter">
+            <CatalogSection
+              releases={filteredReleases}
+              loading={loadingReleases}
+              activeCategory={activeCategory}
+              onSelectCategory={setActiveCategory}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
+              sortOrder={sortOrder}
+              onSortChange={setSortOrder}
+              onSelectRelease={(rel) => setSelectedRelease(rel)}
+              onChangeImageRelease={(rel) => {
+                setSelectedRelease(null);
+                setEditingRelease(rel);
+                setFocusCover(true);
+                setUploadOpen(true);
+              }}
+              isOwner={isOwner}
+              ownerEmail={user?.email || null}
+              seeding={seeding}
+              onSeedStarter={handleSeedStarterShowcase}
+              onOpenUpload={() => {
+                setEditingRelease(null);
+                setFocusCover(false);
+                setUploadOpen(true);
+              }}
+              onSignOut={signOutUser}
+            />
+            <DesktopInstallSection />
+          </div>
+        ) : (
+          <div key="page-home" className="animate-page-enter">
+            <FeaturedSpotlight
+              onBrowseCatalog={() => navigateToPage('apps-builds', 'apps')}
+              onOpenDiscoveryLab={() => navigateToPage('discovery-lab')}
+              onOpenGame={(gameId, studioId) => openGamePage(gameId, studioId, false)}
+              onQuickView={openQuickViewById}
+              onDailyHubLoaded={setDailyHub}
+            />
+            <HomeHubDirectory onSelectPage={(page) => navigateToPage(page)} />
+            <DesktopInstallSection />
           </div>
         )}
       </main>

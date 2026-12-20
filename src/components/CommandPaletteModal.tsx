@@ -15,6 +15,7 @@ import {
   Sparkles,
   Tag,
   Terminal,
+  Trophy,
   X,
 } from 'lucide-react';
 import { useCatalog, type DiscoverGameResponse } from '../context/CatalogContext';
@@ -50,7 +51,7 @@ type PaletteEntry =
       key: string;
       title: string;
       subtitle: string;
-      icon: 'lab' | 'rig' | 'wishlist' | 'compare' | 'all' | 'theme' | 'wheel' | 'winget' | 'deals';
+      icon: 'lab' | 'rig' | 'wishlist' | 'compare' | 'all' | 'theme' | 'wheel' | 'winget' | 'deals' | 'goty';
       run: () => void;
     };
 
@@ -132,19 +133,35 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
       },
       {
         kind: 'action',
+        key: 'act-goty',
+        title: '> Open GOTY Hall of Fame',
+        subtitle: 'View official Game of the Year winners in gilded cards',
+        icon: 'goty',
+        run: () => onNavigateSection('goty-hall-of-fame'),
+      },
+      {
+        kind: 'action',
+        key: 'act-games-library',
+        title: '> Open Games & Developer Library',
+        subtitle: 'Browse curated storefront shelves & studio showcases',
+        icon: 'all',
+        run: () => onNavigateSection('studios'),
+      },
+      {
+        kind: 'action',
         key: 'act-winget',
-        title: '> Open Winget Setup Kit & Windows Tweaks',
-        subtitle: 'Install essentials, generate PowerShell tweaks, eDPI & SSD planner',
+        title: '> Open Apps, Builds & Winget Setup Kit',
+        subtitle: 'Download Windows 64-bit apps & generate one-click winget commands',
         icon: 'winget',
         run: () => onNavigateSection('winget-kit'),
       },
       {
         kind: 'action',
         key: 'act-hardware-lab',
-        title: '> Open PC Hardware Lab (Gamepad, Monitor Hz, Mouse)',
-        subtitle: 'Test controller drift, display refresh rate, dead pixels & mouse polling',
+        title: '> Open PC Specs & Hardware Lab (Rig, Gamepad, Monitor Hz, Mouse)',
+        subtitle: 'Configure PC specs, test-drive builds, and audit controller/display/mouse',
         icon: 'rig',
-        run: () => onNavigateSection('hardware-lab'),
+        run: () => onNavigateSection('pc-hardware'),
       },
       {
         kind: 'action',
@@ -521,7 +538,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                               ? Terminal
                               : entry.icon === 'deals'
                                 ? Tag
-                                : Sparkles;
+                                : entry.icon === 'goty'
+                                  ? Trophy
+                                  : Sparkles;
 
               return (
                 <button
