@@ -1,5 +1,6 @@
 import { EXTRA_GAMES_BY_STUDIO } from './extraStudioGames';
 import { MEGA_EXPANSION_BY_STUDIO } from './megaCatalogExpansion';
+import type { PortHealthInfo } from './portHealth';
 
 export interface StoreLink {
   label: string;
@@ -81,6 +82,7 @@ export interface StudioGame {
   isGoty?: boolean;
   gotyYear?: number;
   gotyAward?: string;
+  portHealth?: PortHealthInfo;
   links: StoreLink[];
 }
 

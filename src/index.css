@@ -642,230 +642,232 @@ html.gp-reduced-motion .gp-card-3d:hover {
   }
 }
 
-/* Warm metallic gold gradient text for Hall of Fame headings */
-.gp-gold-text {
-  background: linear-gradient(
-    110deg,
-    #fff3b0 0%,
-    #ffd700 28%,
-    #f59e0b 62%,
-    #fff3b0 84%,
-    #d97706 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+@layer components {
+  /* Warm metallic gold gradient text for Hall of Fame headings */
+  .gp-gold-text {
+    background: linear-gradient(
+      110deg,
+      #fff3b0 0%,
+      #ffd700 28%,
+      #f59e0b 62%,
+      #fff3b0 84%,
+      #d97706 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 
-/* Light-mode legible deep burnished bronze-gold display text (WCAG AA on ivory/white) */
-html:not(.dark) .gp-gold-text {
-  background: linear-gradient(
-    110deg,
-    #78350f 0%,
-    #92400e 35%,
-    #b45309 70%,
-    #78350f 100%
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
+  /* Light-mode legible deep burnished bronze-gold display text (WCAG AA on ivory/white) */
+  html:not(.dark) .gp-gold-text {
+    background: linear-gradient(
+      110deg,
+      #78350f 0%,
+      #92400e 35%,
+      #b45309 70%,
+      #78350f 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
 
-/* Universal Golden Card: 1.5px-2px animated metallic gold border + layered golden bloom */
-.gp-goty-card {
-  position: relative;
-  border: 2px solid transparent !important;
-  background-image:
-    linear-gradient(160deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.92) 100%),
-    conic-gradient(from var(--gp-gold-angle), #92400e, #b45309, #d97706, #f59e0b, #d97706, #b45309, #92400e);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  box-shadow:
-    0 0 0 1px rgba(180, 83, 9, 0.35),
-    0 6px 20px -4px rgba(180, 83, 9, 0.25),
-    0 14px 36px -10px rgba(217, 119, 6, 0.22);
-  animation: gpGoldBorderFlow 6s linear infinite;
-  transition:
-    transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
-}
+  /* Universal Golden Card: 1.5px-2px animated metallic gold border + layered golden bloom */
+  .gp-goty-card {
+    position: relative;
+    border: 2px solid transparent !important;
+    background-image:
+      linear-gradient(160deg, rgba(255, 251, 235, 0.96) 0%, rgba(254, 243, 199, 0.92) 100%),
+      conic-gradient(from var(--gp-gold-angle), #92400e, #b45309, #d97706, #f59e0b, #d97706, #b45309, #92400e);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 0 1px rgba(180, 83, 9, 0.35),
+      0 6px 20px -4px rgba(180, 83, 9, 0.25),
+      0 14px 36px -10px rgba(217, 119, 6, 0.22);
+    animation: gpGoldBorderFlow 6s linear infinite;
+    transition:
+      transform 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-html.dark .gp-goty-card {
-  background-image:
-    linear-gradient(165deg, rgba(28, 22, 13, 0.96) 0%, rgba(16, 13, 11, 0.97) 58%, rgba(23, 18, 10, 0.96) 100%),
-    conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 243, 176, 0.24),
-    0 0 12px rgba(255, 215, 0, 0.24),
-    0 0 30px -4px rgba(245, 158, 11, 0.28),
-    0 16px 40px -12px rgba(180, 83, 9, 0.34);
-}
+  html.dark .gp-goty-card {
+    background-image:
+      linear-gradient(165deg, rgba(28, 22, 13, 0.96) 0%, rgba(16, 13, 11, 0.97) 58%, rgba(23, 18, 10, 0.96) 100%),
+      conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 176, 0.24),
+      0 0 12px rgba(255, 215, 0, 0.24),
+      0 0 30px -4px rgba(245, 158, 11, 0.28),
+      0 16px 40px -12px rgba(180, 83, 9, 0.34);
+  }
 
-/* Soft GPU-composited breathing bloom halo behind Golden Cards */
-.gp-goty-card::after {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: inherit;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(
-    ellipse at 50% 45%,
-    rgba(255, 215, 0, 0.24) 0%,
-    rgba(245, 158, 11, 0.14) 48%,
-    transparent 76%
-  );
-  filter: blur(12px);
-  animation: gpGoldBloomPulse 4.2s ease-in-out infinite;
-  transition: opacity 260ms ease, transform 260ms ease;
-}
+  /* Soft GPU-composited breathing bloom halo behind Golden Cards */
+  .gp-goty-card::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: inherit;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+      ellipse at 50% 45%,
+      rgba(255, 215, 0, 0.24) 0%,
+      rgba(245, 158, 11, 0.14) 48%,
+      transparent 76%
+    );
+    filter: blur(12px);
+    animation: gpGoldBloomPulse 4.2s ease-in-out infinite;
+    transition: opacity 260ms ease, transform 260ms ease;
+  }
 
-.gp-goty-card:hover {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 243, 176, 0.38),
-    0 0 18px rgba(255, 215, 0, 0.44),
-    0 0 42px -2px rgba(245, 158, 11, 0.45),
-    0 22px 54px -10px rgba(180, 83, 9, 0.48);
-}
+  .gp-goty-card:hover {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 176, 0.38),
+      0 0 18px rgba(255, 215, 0, 0.44),
+      0 0 42px -2px rgba(245, 158, 11, 0.45),
+      0 22px 54px -10px rgba(180, 83, 9, 0.48);
+  }
 
-html:not(.dark) .gp-goty-card:hover {
-  box-shadow:
-    0 0 0 1px rgba(245, 158, 11, 0.55),
-    0 10px 26px -4px rgba(180, 83, 9, 0.34),
-    0 20px 44px -8px rgba(245, 158, 11, 0.32);
-}
+  html:not(.dark) .gp-goty-card:hover {
+    box-shadow:
+      0 0 0 1px rgba(245, 158, 11, 0.55),
+      0 10px 26px -4px rgba(180, 83, 9, 0.34),
+      0 20px 44px -8px rgba(245, 158, 11, 0.32);
+  }
 
-.gp-goty-card:hover::after {
-  opacity: 1;
-  transform: scale(1.03);
-}
+  .gp-goty-card:hover::after {
+    opacity: 1;
+    transform: scale(1.03);
+  }
 
-/* Disable the generic purple spotlight ring on GOTY cards so gold reigns */
-.gp-goty-card.gp-spotlight-card::before {
-  background: radial-gradient(
-    260px circle at var(--gp-mx, 50%) var(--gp-my, 50%),
-    rgba(255, 243, 176, 0.85),
-    rgba(245, 158, 11, 0.35) 45%,
-    transparent 72%
-  );
-}
+  /* Disable the generic purple spotlight ring on GOTY cards so gold reigns */
+  .gp-goty-card.gp-spotlight-card::before {
+    background: radial-gradient(
+      260px circle at var(--gp-mx, 50%) var(--gp-my, 50%),
+      rgba(255, 243, 176, 0.85),
+      rgba(245, 158, 11, 0.35) 45%,
+      transparent 72%
+    );
+  }
 
-/* Compact row variant for list mode */
-.gp-goty-card-compact {
-  border: 1.5px solid transparent !important;
-  background-image:
-    linear-gradient(95deg, rgba(255, 250, 232, 0.96) 0%, rgba(254, 243, 199, 0.9) 100%),
-    linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  box-shadow:
-    0 0 14px -2px rgba(245, 158, 11, 0.28),
-    0 4px 16px -6px rgba(180, 83, 9, 0.25);
-}
+  /* Compact row variant for list mode */
+  .gp-goty-card-compact {
+    border: 1.5px solid transparent !important;
+    background-image:
+      linear-gradient(95deg, rgba(255, 250, 232, 0.96) 0%, rgba(254, 243, 199, 0.9) 100%),
+      linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 14px -2px rgba(245, 158, 11, 0.28),
+      0 4px 16px -6px rgba(180, 83, 9, 0.25);
+  }
 
-html.dark .gp-goty-card-compact {
-  background-image:
-    linear-gradient(95deg, rgba(30, 23, 12, 0.96) 0%, rgba(16, 13, 11, 0.96) 100%),
-    linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 243, 176, 0.16),
-    0 0 18px -4px rgba(245, 158, 11, 0.34);
-}
+  html.dark .gp-goty-card-compact {
+    background-image:
+      linear-gradient(95deg, rgba(30, 23, 12, 0.96) 0%, rgba(16, 13, 11, 0.96) 100%),
+      linear-gradient(95deg, #b45309, #ffd700, #fff3b0, #f59e0b, #b45309);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 176, 0.16),
+      0 0 18px -4px rgba(245, 158, 11, 0.34);
+  }
 
-/* Smooth GPU-accelerated diagonal gold foil shimmer sweep on hover */
-.gp-goty-sheen {
-  position: relative;
-  overflow: hidden;
-}
+  /* Smooth GPU-accelerated diagonal gold foil shimmer sweep on hover */
+  .gp-goty-sheen {
+    position: relative;
+    overflow: hidden;
+  }
 
-.gp-goty-sheen::before {
-  content: '';
-  position: absolute;
-  inset: -45%;
-  pointer-events: none;
-  z-index: 21;
-  opacity: 0;
-  background: linear-gradient(
-    118deg,
-    transparent 34%,
-    rgba(255, 243, 176, 0.08) 43%,
-    rgba(255, 243, 176, 0.42) 50%,
-    rgba(255, 215, 0, 0.28) 54%,
-    rgba(245, 158, 11, 0.08) 60%,
-    transparent 68%
-  );
-  transform: translate3d(-55%, -14%, 0);
-  transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
-}
+  .gp-goty-sheen::before {
+    content: '';
+    position: absolute;
+    inset: -45%;
+    pointer-events: none;
+    z-index: 21;
+    opacity: 0;
+    background: linear-gradient(
+      118deg,
+      transparent 34%,
+      rgba(255, 243, 176, 0.08) 43%,
+      rgba(255, 243, 176, 0.42) 50%,
+      rgba(255, 215, 0, 0.28) 54%,
+      rgba(245, 158, 11, 0.08) 60%,
+      transparent 68%
+    );
+    transform: translate3d(-55%, -14%, 0);
+    transition: transform 680ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  }
 
-.gp-goty-card:hover .gp-goty-sheen::before,
-.gp-goty-sheen:hover::before {
-  opacity: 1;
-  transform: translate3d(48%, 12%, 0);
-}
+  .gp-goty-card:hover .gp-goty-sheen::before,
+  .gp-goty-sheen:hover::before {
+    opacity: 1;
+    transform: translate3d(48%, 12%, 0);
+  }
 
-/* Sleek metallic gold trophy badge */
-.gp-goty-badge {
-  position: relative;
-  overflow: hidden;
-  background: linear-gradient(135deg, #fff3b0 0%, #ffd700 38%, #f59e0b 78%, #b45309 100%);
-  color: #1f1302;
-  border: 1px solid rgba(255, 243, 176, 0.85);
-  box-shadow:
-    0 2px 10px rgba(0, 0, 0, 0.45),
-    0 0 14px rgba(255, 215, 0, 0.42);
-}
+  /* Sleek metallic gold trophy badge */
+  .gp-goty-badge {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #fff3b0 0%, #ffd700 38%, #f59e0b 78%, #b45309 100%);
+    color: #1f1302;
+    border: 1px solid rgba(255, 243, 176, 0.85);
+    box-shadow:
+      0 2px 10px rgba(0, 0, 0, 0.45),
+      0 0 14px rgba(255, 215, 0, 0.42);
+  }
 
-.gp-goty-badge::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  width: 50%;
-  pointer-events: none;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-  transform: translate3d(-140%, 0, 0) skewX(-22deg);
-  animation: gpGoldBadgeShimmer 4.5s ease-in-out infinite;
-}
+  .gp-goty-badge::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    width: 50%;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    transform: translate3d(-140%, 0, 0) skewX(-22deg);
+    animation: gpGoldBadgeShimmer 4.5s ease-in-out infinite;
+  }
 
-/* Subtle golden bloom frame for GOTY Game Detail Page hero banner */
-.gp-goty-hero-banner {
-  border: 2px solid transparent !important;
-  background-image:
-    linear-gradient(#0d0b14, #0d0b14),
-    conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  box-shadow:
-    0 0 22px rgba(255, 215, 0, 0.28),
-    0 0 54px -8px rgba(245, 158, 11, 0.34),
-    0 20px 48px -12px rgba(0, 0, 0, 0.72);
-  animation: gpGoldBorderFlow 8s linear infinite;
-}
+  /* Subtle golden bloom frame for GOTY Game Detail Page hero banner */
+  .gp-goty-hero-banner {
+    border: 2px solid transparent !important;
+    background-image:
+      linear-gradient(#0d0b14, #0d0b14),
+      conic-gradient(from var(--gp-gold-angle), #b45309, #f59e0b, #ffd700, #fff3b0, #ffd700, #f59e0b, #b45309);
+    background-origin: border-box;
+    background-clip: padding-box, border-box;
+    box-shadow:
+      0 0 22px rgba(255, 215, 0, 0.28),
+      0 0 54px -8px rgba(245, 158, 11, 0.34),
+      0 20px 48px -12px rgba(0, 0, 0, 0.72);
+    animation: gpGoldBorderFlow 8s linear infinite;
+  }
 
-/* Hall of Fame dark obsidian showcase container with radial golden top backlight */
-.gp-goty-section-bg {
-  background:
-    radial-gradient(ellipse 68% 42% at 50% 0%, rgba(255, 215, 0, 0.16) 0%, rgba(245, 158, 11, 0.08) 42%, transparent 74%),
-    radial-gradient(ellipse 40% 28% at 15% 10%, rgba(180, 83, 9, 0.12) 0%, transparent 70%),
-    radial-gradient(ellipse 40% 28% at 85% 10%, rgba(255, 243, 176, 0.08) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(248, 244, 232, 0.94) 100%);
-  border: 1px solid rgba(217, 119, 6, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 20px 54px -20px rgba(180, 83, 9, 0.24);
-}
+  /* Hall of Fame dark obsidian showcase container with radial golden top backlight */
+  .gp-goty-section-bg {
+    background:
+      radial-gradient(ellipse 68% 42% at 50% 0%, rgba(255, 215, 0, 0.16) 0%, rgba(245, 158, 11, 0.08) 42%, transparent 74%),
+      radial-gradient(ellipse 40% 28% at 15% 10%, rgba(180, 83, 9, 0.12) 0%, transparent 70%),
+      radial-gradient(ellipse 40% 28% at 85% 10%, rgba(255, 243, 176, 0.08) 0%, transparent 70%),
+      linear-gradient(180deg, rgba(255, 251, 235, 0.92) 0%, rgba(248, 244, 232, 0.94) 100%);
+    border: 1px solid rgba(217, 119, 6, 0.34);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.8),
+      0 20px 54px -20px rgba(180, 83, 9, 0.24);
+  }
 
-html.dark .gp-goty-section-bg {
-  background:
-    radial-gradient(ellipse 70% 44% at 50% -4%, rgba(255, 215, 0, 0.2) 0%, rgba(245, 158, 11, 0.1) 36%, transparent 72%),
-    radial-gradient(ellipse 42% 30% at 12% 8%, rgba(180, 83, 9, 0.16) 0%, transparent 68%),
-    radial-gradient(ellipse 42% 30% at 88% 8%, rgba(255, 243, 176, 0.09) 0%, transparent 68%),
-    linear-gradient(180deg, rgba(16, 13, 11, 0.95) 0%, rgba(11, 9, 13, 0.97) 100%);
-  border: 1px solid rgba(255, 215, 0, 0.28);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 243, 176, 0.22),
-    0 0 42px -12px rgba(245, 158, 11, 0.24),
-    0 28px 70px -22px rgba(0, 0, 0, 0.85);
+  html.dark .gp-goty-section-bg {
+    background:
+      radial-gradient(ellipse 70% 44% at 50% -4%, rgba(255, 215, 0, 0.2) 0%, rgba(245, 158, 11, 0.1) 36%, transparent 72%),
+      radial-gradient(ellipse 42% 30% at 12% 8%, rgba(180, 83, 9, 0.16) 0%, transparent 68%),
+      radial-gradient(ellipse 42% 30% at 88% 8%, rgba(255, 243, 176, 0.09) 0%, transparent 68%),
+      linear-gradient(180deg, rgba(16, 13, 11, 0.95) 0%, rgba(11, 9, 13, 0.97) 100%);
+    border: 1px solid rgba(255, 215, 0, 0.28);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 243, 176, 0.22),
+      0 0 42px -12px rgba(245, 158, 11, 0.24),
+      0 28px 70px -22px rgba(0, 0, 0, 0.85);
+  }
 }
 
 /* Honor reduced motion preferences on all GOTY shimmer & breathing animations */
@@ -889,3 +891,53 @@ html.gp-reduced-motion .gp-goty-hero-banner {
   }
 }
 
+/* ============================================================================
+   Unlockable Reviewer Avatar Frames (Phase 2 Progression System)
+   ============================================================================ */
+
+.gp-frame-player-one {
+  background: linear-gradient(135deg, rgba(148, 163, 184, 0.72), rgba(71, 85, 105, 0.55));
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+.gp-frame-rig-tinkerer {
+  background: linear-gradient(135deg, #a5f3fc, #06b6d4, #0284c7);
+  box-shadow: 0 0 12px -1px rgba(6, 182, 212, 0.45);
+}
+
+.gp-frame-backlog-slayer {
+  background: linear-gradient(135deg, #f0abfc, #8b5cf6, #6d28d9);
+  box-shadow: 0 0 14px -1px rgba(139, 92, 246, 0.55);
+}
+
+.gp-frame-hardware-guru {
+  background: linear-gradient(135deg, #a7f3d0, #10b981, #047857);
+  box-shadow: 0 0 14px -1px rgba(16, 185, 129, 0.5);
+}
+
+.gp-frame-goty-hunter {
+  background: conic-gradient(
+    from var(--gp-gold-angle),
+    #b45309,
+    #f59e0b,
+    #ffd700,
+    #fff3b0,
+    #ffd700,
+    #f59e0b,
+    #b45309
+  );
+  box-shadow:
+    0 0 12px rgba(255, 215, 0, 0.52),
+    0 0 22px -2px rgba(245, 158, 11, 0.45);
+  animation: gpGoldBorderFlow 5.5s linear infinite;
+}
+
+html.gp-reduced-motion .gp-frame-goty-hunter {
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gp-frame-goty-hunter {
+    animation: none !important;
+  }
+}

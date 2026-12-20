@@ -15,6 +15,7 @@ import { Globe, X } from 'lucide-react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PreferencesProvider } from './context/PreferencesContext';
 import { CatalogProvider, useCatalog } from './context/CatalogContext';
+import { CurationProvider } from './context/CurationContext';
 import { GamerToolsProvider, useGamerTools } from './context/GamerToolsContext';
 import {
   auth,
@@ -48,6 +49,10 @@ import { GameDetailPage } from './components/GameDetailPage';
 import { StudioCatalogPage } from './components/StudioCatalogPage';
 import { AppUpdateBanner } from './components/AppUpdateBanner';
 import { PcRigModal } from './components/PcRigModal';
+import { RigSimulationBanner } from './components/RigSimulationBanner';
+import { CurationAnnouncementBanner } from './components/CurationAnnouncementBanner';
+import { OwnerCurationDrawer } from './components/OwnerCurationDrawer';
+import { GpWrappedModal } from './components/GpWrappedModal';
 import { CompareDrawerDock, CompareGamesDrawer } from './components/CompareGamesDrawer';
 import { WishlistBacklogDrawer } from './components/WishlistBacklogDrawer';
 import { QuickViewModal } from './components/QuickViewModal';
@@ -153,6 +158,7 @@ function GamersParadiseShell() {
   const toastTimerRef = useRef<number | null>(null);
   const [dailyHub, setDailyHub] = useState<DailyHubPayload | null>(null);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [curationOpen, setCurationOpen] = useState(false);
   const [quickViewTarget, setQuickViewTarget] = useState<{
     game: StudioGame;
     studio: StudioEntry;
@@ -737,7 +743,13 @@ function GamersParadiseShell() {
           setFocusCover(false);
           setUploadOpen(true);
         }}
+        onOpenCuration={isOwner ? () => setCurationOpen(true) : undefined}
         onSignIn={signInWithGoogle}
+      />
+
+      <RigSimulationBanner />
+      <CurationAnnouncementBanner
+        onOpenGame={(gameId, studioId) => openGamePage(gameId, studioId, false)}
       />
 
       {lastGlobalBanner && (
@@ -925,6 +937,7 @@ function GamersParadiseShell() {
       />
 
       <PcRigModal />
+      <GpWrappedModal />
       <CompareDrawerDock />
       <CompareGamesDrawer onOpenGame={(game, studio) => openGamePage(game.id, studio.id, false)} />
       <WishlistBacklogDrawer onOpenGame={(game, studio) => openGamePage(game.id, studio.id, false)} />
@@ -953,6 +966,14 @@ function GamersParadiseShell() {
         onOpenGame={(game, studio) => openGamePage(game.id, studio.id, false)}
       />
 
+      {isOwner && (
+        <OwnerCurationDrawer
+          open={curationOpen}
+          onClose={() => setCurationOpen(false)}
+          onToast={showToast}
+        />
+      )}
+
       <FlyToWishlistOverlay />
       <OfflineIndicator />
       <AppUpdateBanner />
@@ -975,9 +996,11 @@ export default function App() {
       <AuthProvider>
         <PreferencesProvider>
           <CatalogProvider>
-            <GamerToolsProvider>
-              <GamersParadiseShell />
-            </GamerToolsProvider>
+            <CurationProvider>
+              <GamerToolsProvider>
+                <GamersParadiseShell />
+              </GamerToolsProvider>
+            </CurationProvider>
           </CatalogProvider>
         </PreferencesProvider>
       </AuthProvider>

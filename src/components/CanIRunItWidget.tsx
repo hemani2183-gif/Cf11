@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   CheckCircle2,
   Cpu,
+  FlaskConical,
   Gauge,
   HardDrive,
   Loader2,
@@ -59,7 +60,7 @@ export const CanIRunItWidget: React.FC<CanIRunItWidgetProps> = ({
   loading = false,
   compactEmbed = false,
 }) => {
-  const { pcRig, setPcRig } = useGamerTools();
+  const { pcRig, setPcRig, setRigModalOpen } = useGamerTools();
   const { allEntries } = useCatalog();
 
   const [gpuInput, setGpuInput] = useState(pcRig.gpuText);
@@ -413,14 +414,24 @@ export const CanIRunItWidget: React.FC<CanIRunItWidgetProps> = ({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {!compactEmbed && (
-              <button
-                type="button"
-                onClick={handleOpenRigBenchmarks}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-600 hover:text-white px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200 transition-colors whitespace-nowrap"
-              >
-                <Youtube className="w-3.5 h-3.5 shrink-0" />
-                Watch Gameplay on My Rig
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setRigModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 hover:bg-amber-600 hover:text-white px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-200 transition-colors whitespace-nowrap"
+                >
+                  <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+                  Test-Drive a PC Build
+                </button>
+                <button
+                  type="button"
+                  onClick={handleOpenRigBenchmarks}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/35 bg-rose-500/10 hover:bg-rose-600 hover:text-white px-3.5 py-2 text-xs font-semibold text-rose-700 dark:text-rose-200 transition-colors whitespace-nowrap"
+                >
+                  <Youtube className="w-3.5 h-3.5 shrink-0" />
+                  Watch Gameplay on My Rig
+                </button>
+              </>
             )}
             <button
               type="submit"

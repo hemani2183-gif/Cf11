@@ -20,6 +20,7 @@ import {
   Layers,
   Maximize2,
   MessageSquarePlus,
+  MessageSquareQuote,
   MonitorCheck,
   Package,
   Share2,
@@ -50,16 +51,21 @@ import { db, OperationType, reportFirestoreError } from '../lib/firebase';
 import { useAuth } from '../context/AuthContext';
 import { usePreferences } from '../context/PreferencesContext';
 import { useCatalog } from '../context/CatalogContext';
+import { useCuration } from '../context/CurationContext';
 import { useGamerTools, type BacklogStatus } from '../context/GamerToolsContext';
 import { steamHeroUrl, steamLogoUrl } from '../data/officialCharacters';
 import { StudioGameCard } from './StudioGameCard';
 import { CanIRunItWidget } from './CanIRunItWidget';
+import { PortHealthBadge } from './PortHealthBadge';
+import { BeforeYouBuyCard } from './BeforeYouBuyCard';
 import { TrailerVideoPlayer } from './TrailerVideoPlayer';
 import { MediaLightboxModal } from './MediaLightboxModal';
 import { ScrollReveal } from './ScrollReveal';
 import { PerfMeterBadge, dispatchWishlistFly } from './KineticPrimitives';
 import { GotyBadge, GotyHeroCrest } from './GotyBadge';
+import { getGamePortHealth } from '../data/portHealth';
 import { playSuccessChime } from '../utils/uiAudio';
+import { setTrailerDucking } from '../utils/ambientAudioEngine';
 import { copyTextReliable } from '../utils/clipboard';
 import {
   fetchSteamGamePreview,
@@ -92,6 +98,7 @@ import {
   getEffectiveRigHardware,
   isPcRigComplete,
 } from '../utils/pcCompatibility';
+import { AvatarWithFrame } from './AvatarWithFrame';
 
 interface GameReviewItem {
   id: string;
@@ -99,6 +106,7 @@ interface GameReviewItem {
   authorUid: string;
   authorName: string;
   authorPhotoUrl: string;
+  authorFrameId?: string;
   rating: number;
   comment: string;
   rigGpu?: string;
@@ -156,10 +164,12 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
   onQuickView,
 }) => {
   const { authReady, user, isOwner, authBusy, signInWithGoogle } = useAuth();
-  const { selectedAvatar, currency, internetMbps } = usePreferences();
+  const { selectedAvatar, selectedFrameId, currency, internetMbps } = usePreferences();
   const { getSimilarEntries, requestRemoveGame } = useCatalog();
   const {
     pcRig,
+    isSimulatingRig,
+    setRigModalOpen,
     liveEpicFreeTitles,
     backlogMap,
     setGameBacklogStatus,
@@ -167,6 +177,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
     toggleCompareGame,
     setCompareDrawerOpen,
     setFocusedGameId,
+    refreshProgressionStats,
   } = useGamerTools();
 
   const cacheKey = game.steamAppId ? `${currency}:${game.steamAppId}` : '';
@@ -189,10 +200,93 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
   const [heroBannerErr, setHeroBannerErr] = useState(false);
   const [logoOverlayErr, setLogoOverlayErr] = useState(false);
 
-  const similarGames = useMemo(
-    () => getSimilarEntries(game, studio, 6),
+  const { editorPicksMap } = useCuration();
+  const editorPick = editorPicksMap[game.id] || null;
+
+  const similarCandidates = useMemo(
+    () => getSimilarEntries(game, studio, 40),
     [getSimilarEntries, game, studio]
   );
+
+  type SimilarPivot = 'best' | 'shorter' | 'coop' | 'rig' | 'budget';
+  const [similarPivot, setSimilarPivot] = useState<SimilarPivot>('best');
+
+  useEffect(() => {
+    setSimilarPivot('best');
+  }, [game.id]);
+
+  const budgetCapLabel =
+    currency === 'USD' ? 'Under $12' : currency === 'EUR' ? 'Under €12' : 'Under ₹999';
+
+  const similarGames = useMemo(() => {
+    if (similarPivot === 'best') {
+      return similarCandidates.slice(0, 6);
+    }
+
+    const estimateHours = (g: StudioGame): number => {
+      const profile = getGameTimeAndMood(g);
+      if (profile.buckets.includes('under-10h')) return 9;
+      if (profile.buckets.includes('epic-40h')) return 65;
+      if (profile.hoursLabel.toLowerCase().includes('endless')) return 40;
+      if (profile.hoursLabel.toLowerCase().includes('drop-in')) return 18;
+      return 24;
+    };
+
+    const currentHours = estimateHours(game);
+    const maxShortHours = Math.min(currentHours - 1, 20);
+
+    const parsePriceInr = (g: StudioGame): number | null => {
+      const raw = String(g.links[0]?.price || '').trim();
+      if (!raw) return null;
+      if (/^free/i.test(raw)) return 0;
+      const inrMatch = raw.match(/₹\s*([0-9,]+(?:\.[0-9]+)?)/);
+      if (inrMatch) {
+        const v = Number(inrMatch[1].replace(/,/g, ''));
+        return Number.isFinite(v) ? v : null;
+      }
+      const usdMatch = raw.match(/\$\s*([0-9,]+(?:\.[0-9]+)?)/);
+      if (usdMatch) {
+        const v = Number(usdMatch[1].replace(/,/g, ''));
+        return Number.isFinite(v) ? v * 85 : null;
+      }
+      const eurMatch = raw.match(/€\s*([0-9,]+(?:\.[0-9]+)?)/);
+      if (eurMatch) {
+        const v = Number(eurMatch[1].replace(/,/g, ''));
+        return Number.isFinite(v) ? (v / 0.92) * 85 : null;
+      }
+      return null;
+    };
+
+    const filtered = similarCandidates.filter(({ game: g }) => {
+      if (similarPivot === 'shorter') {
+        const h = estimateHours(g);
+        return h <= Math.max(12, maxShortHours);
+      }
+      if (similarPivot === 'coop') {
+        const text = `${g.category} ${g.tags.join(' ')} ${g.summary}`.toLowerCase();
+        return /co-op|coop|multiplayer|pvp|online|squad|team/.test(text);
+      }
+      if (similarPivot === 'rig') {
+        const tag = estimateGamePerformanceTag(
+          pcRig,
+          g,
+          g.fallbackMinSpecs || [],
+          g.fallbackRecSpecs || []
+        );
+        return Boolean(tag && (tag.tone === 'great' || tag.tone === 'good'));
+      }
+      if (similarPivot === 'budget') {
+        const inr = parsePriceInr(g);
+        if (inr === null) return false;
+        if (currency === 'USD') return inr / 85 <= 12;
+        if (currency === 'EUR') return (inr / 85) * 0.92 <= 12;
+        return inr <= 999;
+      }
+      return true;
+    });
+
+    return filtered.slice(0, 6);
+  }, [similarCandidates, similarPivot, game, pcRig, currency]);
 
   const [details, setDetails] = useState<SteamGamePreview | null>(() =>
     cacheKey ? steamPreviewMemoryCache.get(cacheKey) || null : null
@@ -222,7 +316,6 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
   const [votingReviewId, setVotingReviewId] = useState<string | null>(null);
   const [loadingReviews, setLoadingReviews] = useState(true);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
-  const [failedAvatarIds, setFailedAvatarIds] = useState<Record<string, boolean>>({});
   const [draftRating, setDraftRating] = useState<number>(5);
   const [draftComment, setDraftComment] = useState<string>('');
   const [draftReportedFps, setDraftReportedFps] = useState<string>('');
@@ -374,6 +467,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
               authorUid: String(d.authorUid || ''),
               authorName: String(d.authorName || 'PC Gamer'),
               authorPhotoUrl: String(d.authorPhotoUrl || ''),
+              authorFrameId: typeof d.authorFrameId === 'string' ? d.authorFrameId : undefined,
               rating: Number(d.rating || 5),
               comment: String(d.comment || ''),
               rigGpu: typeof d.rigGpu === 'string' ? d.rigGpu : '',
@@ -474,6 +568,17 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
   }, [reviews]);
 
   const trailers = details?.trailers || [];
+  const youtubeTrailerActive = Boolean(
+    mediaMode === 'trailer' && !trailers[activeTrailerIdx] && game.youtubeTrailerId
+  );
+
+  useEffect(() => {
+    setTrailerDucking('gamedetail-yt', youtubeTrailerActive);
+    return () => {
+      setTrailerDucking('gamedetail-yt', false);
+    };
+  }, [youtubeTrailerActive]);
+
   const screenshots = useMemo(() => {
     const steamShots = details?.screenshots || [];
     if (steamShots.length > 0) return steamShots;
@@ -531,6 +636,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
   const fpsCheatsheet = useMemo(() => getBestFpsSettingsCheatsheet(game), [game]);
   const upscalerTags = useMemo(() => getUpscalerSupportTags(game), [game]);
   const techMatrix = useMemo(() => getGameTechMatrix(game, studio.id), [game, studio.id]);
+  const portHealth = useMemo(() => getGamePortHealth(game, studio.id), [game, studio.id]);
   const modsAndFixes = useMemo(() => getGameModsAndFixes(game, studio.id), [game, studio.id]);
   const editionsList = useMemo(() => getGameEditionsComparison(game), [game]);
   const installSizeGb = useMemo(
@@ -626,6 +732,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
         await updateDoc(reviewRef, {
           authorName: displayName,
           authorPhotoUrl: photoUrl,
+          authorFrameId: selectedFrameId,
           rating: Math.round(Math.min(5, Math.max(1, draftRating))),
           comment: trimmed,
           ...rigFields,
@@ -638,6 +745,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
           authorUid: user.uid,
           authorName: displayName,
           authorPhotoUrl: photoUrl,
+          authorFrameId: selectedFrameId,
           rating: Math.round(Math.min(5, Math.max(1, draftRating))),
           comment: trimmed,
           ...rigFields,
@@ -646,6 +754,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
         });
         setReviewNotice('Your review has been published.');
       }
+      void refreshProgressionStats();
     } catch (error) {
       setReviewNotice('Could not save your review right now. Please try again.');
       reportFirestoreError(
@@ -667,6 +776,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
     try {
       await deleteDoc(doc(db, 'gameReviews', review.id));
       setReviewNotice('Review removed.');
+      void refreshProgressionStats();
     } catch (error) {
       setReviewNotice('Could not remove review. Please try again.');
       reportFirestoreError(error, OperationType.DELETE, `gameReviews/${review.id}`);
@@ -1142,6 +1252,24 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
             </div>
           </div>
 
+          {/* 60-Second Before You Buy Summary Card */}
+          <BeforeYouBuyCard
+            gameTitle={game.title}
+            pcRig={pcRig}
+            perfTag={livePerfTag}
+            portHealth={portHealth}
+            hoursLabel={timeMood.hoursLabel}
+            redFlags={redFlags}
+            subs={subs}
+            priceHistory={priceHistory}
+            currency={currency}
+            isSimulatingRig={isSimulatingRig}
+            onOpenRigModal={() => setRigModalOpen(true)}
+          />
+
+          {/* Is the PC Port Fixed Yet? Port Health Tracker */}
+          <PortHealthBadge info={portHealth} />
+
           {/* PC Edition Notes & Red Flags */}
           {redFlags.length > 0 && (
             <div className="fluent-acrylic rounded-2xl p-5 space-y-3 border border-amber-500/25">
@@ -1222,6 +1350,18 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
                   </span>
                 </div>
               </div>
+
+              {editorPick && (
+                <div className="rounded-xl border border-amber-500/45 bg-amber-500/10 p-3 space-y-1">
+                  <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                    <MessageSquareQuote className="w-3.5 h-3.5 shrink-0" />
+                    <span>Editor&apos;s Pick</span>
+                  </div>
+                  <p className="text-xs text-slate-800 dark:text-slate-100 leading-relaxed">
+                    {editorPick.note}
+                  </p>
+                </div>
+              )}
 
               {/* Quick Gamer Tools: 5-Status Personal Backlog & Compare up to 4 Games */}
               <div className="space-y-2 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-100/80 dark:bg-white/[0.03] p-2.5">
@@ -1982,7 +2122,7 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
                   day: 'numeric',
                   year: 'numeric',
                 }) || 'Recently';
-                const showAvatarImg = Boolean(rev.authorPhotoUrl && !failedAvatarIds[rev.id]);
+                const showAvatarImg = Boolean(rev.authorPhotoUrl);
 
                 const voteStats = voteStatsByReviewId[rev.id] || {
                   count: 0,
@@ -1996,21 +2136,12 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
-                        {showAvatarImg ? (
-                          <img
-                            src={rev.authorPhotoUrl}
-                            alt={rev.authorName}
-                            referrerPolicy="no-referrer"
-                            onError={() =>
-                              setFailedAvatarIds((prev) => ({ ...prev, [rev.id]: true }))
-                            }
-                            className="w-9 h-9 rounded-full object-cover object-top border border-purple-400/35 dark:border-purple-300/25 shrink-0"
-                          />
-                        ) : (
-                          <div className="w-9 h-9 rounded-full bg-purple-600/20 dark:bg-purple-600/30 border border-purple-400/35 dark:border-purple-300/25 flex items-center justify-center text-xs font-bold text-purple-700 dark:text-purple-100 shrink-0">
-                            {rev.authorName.slice(0, 2).toUpperCase()}
-                          </div>
-                        )}
+                        <AvatarWithFrame
+                          src={showAvatarImg ? rev.authorPhotoUrl : null}
+                          alt={rev.authorName}
+                          frameId={isAuthor ? selectedFrameId : rev.authorFrameId}
+                          size="md"
+                        />
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white truncate">
                             <span className="truncate">{rev.authorName}</span>
@@ -2084,9 +2215,9 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
       </div>
 
       {/* Similar Games Section at Bottom */}
-      {similarGames.length > 0 && (
+      {similarCandidates.length > 0 && (
         <ScrollReveal>
-          <div className="pt-4 border-t border-slate-200 dark:border-purple-300/[0.12] space-y-5">
+          <div className="pt-4 border-t border-slate-200 dark:border-purple-300/[0.12] space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div>
                 <div className="text-xs font-medium text-[#6D28D9] dark:text-[#C084FC]">
@@ -2101,21 +2232,74 @@ export const GameDetailPage: React.FC<GameDetailPageProps> = ({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 md:gap-5">
-              {similarGames.map(({ game: simGame, studio: simStudio }, idx) => (
-                <StudioGameCard
-                  key={simGame.id}
-                  game={simGame}
-                  index={idx}
-                  columnsOnLg={3}
-                  onOpenDetails={(picked) => onSelectGame(picked, simStudio)}
-                  onQuickView={
-                    onQuickView ? (picked) => onQuickView(picked, simStudio) : undefined
-                  }
-                  onRemove={(picked) => requestRemoveGame(picked, simStudio)}
-                />
-              ))}
+            {/* Interactive Pivot Filter Chips */}
+            <div
+              role="tablist"
+              aria-label="Filter similar games"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {(
+                [
+                  { id: 'best', label: 'Best Matches' },
+                  { id: 'shorter', label: 'Shorter' },
+                  { id: 'coop', label: 'Co-op & Multi' },
+                  { id: 'rig', label: 'Runs on My Rig' },
+                  { id: 'budget', label: budgetCapLabel },
+                ] as const
+              ).map((chip) => {
+                const active = similarPivot === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setSimilarPivot(chip.id)}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all duration-150 whitespace-nowrap ${
+                      active
+                        ? 'border-[#7C3AED] bg-[#7C3AED] text-white shadow-sm'
+                        : 'border-slate-200 dark:border-white/[0.12] bg-white/75 dark:bg-white/[0.04] text-slate-700 dark:text-slate-200 hover:border-purple-400/60 hover:bg-purple-500/10'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
             </div>
+
+            {similarGames.length === 0 ? (
+              <div className="rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-100/70 dark:bg-white/[0.03] px-5 py-8 text-center space-y-3">
+                <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
+                  No close matches found for this filter.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setSimilarPivot('best')}
+                  className="inline-flex items-center justify-center rounded-lg bg-[#7C3AED] hover:bg-[#8B5CF6] px-4 py-2 text-xs font-semibold text-white transition-colors"
+                >
+                  Show All Matches
+                </button>
+              </div>
+            ) : (
+              <div
+                key={similarPivot}
+                className="animate-panel-pop grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 md:gap-5"
+              >
+                {similarGames.map(({ game: simGame, studio: simStudio }, idx) => (
+                  <StudioGameCard
+                    key={simGame.id}
+                    game={simGame}
+                    index={idx}
+                    columnsOnLg={3}
+                    onOpenDetails={(picked) => onSelectGame(picked, simStudio)}
+                    onQuickView={
+                      onQuickView ? (picked) => onQuickView(picked, simStudio) : undefined
+                    }
+                    onRemove={(picked) => requestRemoveGame(picked, simStudio)}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         </ScrollReveal>
       )}

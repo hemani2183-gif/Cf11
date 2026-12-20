@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Cpu, Gamepad2, MemoryStick, Monitor, RotateCcw, Wifi, X, Zap } from 'lucide-react';
+import { Cpu, FlaskConical, Gamepad2, MemoryStick, Monitor, RotateCcw, Wifi, X, Zap } from 'lucide-react';
 import { useGamerTools } from '../context/GamerToolsContext';
 import { usePreferences } from '../context/PreferencesContext';
 import {
@@ -8,6 +8,7 @@ import {
   GPU_SUGGESTIONS,
   HANDHELD_PRESETS,
   RAM_SUGGESTIONS,
+  TEST_DRIVE_BUILD_PRESETS,
   estimateBottleneckAndPsu,
   type HandheldProfile,
   type PcRigProfile,
@@ -28,11 +29,20 @@ const RESOLUTION_OPTIONS: { id: TargetResolution; label: string }[] = [
 ];
 
 export const PcRigModal: React.FC = () => {
-  const { pcRig, setPcRig, rigModalOpen, setRigModalOpen } = useGamerTools();
+  const {
+    savedPcRig,
+    setPcRig,
+    isSimulatingRig,
+    simulatedBuildId,
+    startRigSimulation,
+    exitRigSimulation,
+    rigModalOpen,
+    setRigModalOpen,
+  } = useGamerTools();
   const { internetMbps, setInternetMbps } = usePreferences();
   const [draft, setDraft] = useState<PcRigProfile>({
     ...DEFAULT_PC_RIG,
-    ...pcRig,
+    ...savedPcRig,
   });
   const [draftMbps, setDraftMbps] = useState<string>(String(internetMbps));
 
@@ -40,11 +50,11 @@ export const PcRigModal: React.FC = () => {
     if (rigModalOpen) {
       setDraft({
         ...DEFAULT_PC_RIG,
-        ...pcRig,
+        ...savedPcRig,
       });
       setDraftMbps(String(internetMbps));
     }
-  }, [rigModalOpen, pcRig, internetMbps]);
+  }, [rigModalOpen, savedPcRig, internetMbps]);
 
   useEffect(() => {
     if (!rigModalOpen) return;
@@ -127,6 +137,54 @@ export const PcRigModal: React.FC = () => {
         </div>
 
         <form onSubmit={handleSave} className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+          {/* Test-Drive a PC Build Simulator (non-destructive) */}
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-800 dark:text-amber-200">
+                <FlaskConical className="w-3.5 h-3.5 shrink-0" />
+                Test-Drive a PC Build
+              </span>
+              {isSimulatingRig ? (
+                <button
+                  type="button"
+                  onClick={exitRigSimulation}
+                  className="text-[10px] font-semibold text-amber-800 dark:text-amber-200 underline hover:opacity-80"
+                >
+                  Restore My Rig
+                </button>
+              ) : (
+                <span className="text-[10px] text-amber-800/80 dark:text-amber-200/80">
+                  Won&apos;t overwrite saved specs
+                </span>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {TEST_DRIVE_BUILD_PRESETS.map((preset) => {
+                const active = simulatedBuildId === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => {
+                      startRigSimulation(preset.id);
+                      setRigModalOpen(false);
+                    }}
+                    className={`rounded-lg border px-2.5 py-2 text-left transition-colors ${
+                      active
+                        ? 'border-amber-600 bg-amber-600 text-white'
+                        : 'border-amber-500/25 bg-white/80 dark:bg-black/25 hover:bg-amber-500/20 text-slate-900 dark:text-amber-50'
+                    }`}
+                  >
+                    <div className="text-[11px] font-bold leading-tight truncate">{preset.name}</div>
+                    <div className={`text-[9px] truncate mt-0.5 ${active ? 'text-amber-100' : 'text-slate-600 dark:text-amber-200/75'}`}>
+                      {preset.specSummary}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Device Form Factor: Desktop PC vs Handheld Mode */}
           <div className="space-y-1.5">
             <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">

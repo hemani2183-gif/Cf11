@@ -15,11 +15,14 @@ import {
 } from 'lucide-react';
 import {
   buildDailySpotlightSlots,
+  getGameAdaptivePalette,
   type DailyHubPayload,
   type DailySpotlightSlot,
 } from '../data/dailySpotlight';
 import { getGotyMeta } from '../data/studioGames';
+import { steamHeaderUrl, steamHeroUrl, steamLogoUrl, steamPortraitUrl } from '../data/officialCharacters';
 import { useCatalog } from '../context/CatalogContext';
+import { useCuration } from '../context/CurationContext';
 import { usePreferences } from '../context/PreferencesContext';
 import {
   formatFallbackStorePrice,
@@ -60,6 +63,7 @@ export const FeaturedSpotlight: React.FC<FeaturedSpotlightProps> = ({
   onDailyHubLoaded,
 }) => {
   const { allEntries, discoverWorldGame } = useCatalog();
+  const { curation } = useCuration();
   const { currency } = usePreferences();
   const [dailyHub, setDailyHub] = useState<DailyHubPayload | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -115,15 +119,41 @@ export const FeaturedSpotlight: React.FC<FeaturedSpotlightProps> = ({
   const syncDateKey =
     dailyHub?.syncMeta?.syncDateKey || new Date().toISOString().slice(0, 10);
 
-  const stages: DailySpotlightSlot[] = useMemo(
-    () =>
-      buildDailySpotlightSlots(
-        allEntries,
-        dailyHub?.spotlightTrending || [],
-        syncDateKey
-      ),
-    [allEntries, dailyHub?.spotlightTrending, syncDateKey]
-  );
+  const stages: DailySpotlightSlot[] = useMemo(() => {
+    const base = buildDailySpotlightSlots(
+      allEntries,
+      dailyHub?.spotlightTrending || [],
+      syncDateKey
+    );
+    if (!curation.pinnedEnabled || !curation.pinnedGameId) return base;
+    const pinned = allEntries.find((e) => e.game.id === curation.pinnedGameId);
+    if (!pinned) return base;
+
+    const { game, studio } = pinned;
+    const appId = game.steamAppId || '';
+    const coverFallback = game.coverImage || game.fallbackImages[0] || '';
+    const pinnedSlot: DailySpotlightSlot = {
+      id: `owner-pin-${game.id}`,
+      steamAppId: appId,
+      gameId: game.id,
+      studioId: studio.id,
+      gameTitle: game.title,
+      subtitleTag:
+        curation.pinnedHeadline.trim() || `${studio.name} · ${game.category}`,
+      heroUrl:
+        game.heroBannerImage ||
+        (appId ? steamHeroUrl(appId) : coverFallback),
+      portraitUrl: appId ? steamPortraitUrl(appId) : coverFallback,
+      headerUrl: appId ? steamHeaderUrl(appId) : coverFallback,
+      logoUrl: appId ? steamLogoUrl(appId) : '',
+      hasOfficialLogo: Boolean(appId),
+      palette: getGameAdaptivePalette(game.title, game.tags.join(' ')),
+      sourceLabel: "Editor's Game of the Week",
+      priceLabel: game.links[0]?.price,
+    };
+    const rest = base.filter((slot) => slot.gameId !== game.id);
+    return [pinnedSlot, ...rest];
+  }, [allEntries, dailyHub?.spotlightTrending, syncDateKey, curation.pinnedEnabled, curation.pinnedGameId, curation.pinnedHeadline]);
 
   const stage = stages[activeStageIdx % Math.max(1, stages.length)] || stages[0];
   const stageGoty = stage
@@ -325,13 +355,17 @@ export const FeaturedSpotlight: React.FC<FeaturedSpotlightProps> = ({
           <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-white/[0.08] bg-[#120F1D]/90 text-[11px] text-slate-300">
             <div className="flex items-center gap-2 min-w-0">
               <Flame className="w-3.5 h-3.5 shrink-0" style={{ color: stageGoty ? '#FFD700' : stage.palette.primary }} />
-              <span className="font-semibold text-white truncate">
+              <span
+                className={`font-semibold truncate ${
+                  stage.id.startsWith('owner-pin-') ? 'text-amber-300' : 'text-white'
+                }`}
+              >
                 {stage.sourceLabel}
               </span>
               {stageGoty && <GotyBadge year={stageGoty.year} award={stageGoty.award} compact />}
               <span aria-hidden="true" className="text-slate-500">·</span>
               <span className="text-slate-400 truncate">
-                Auto-Updated {updatedLabel}
+                {stage.id.startsWith('owner-pin-') ? 'Pinned Live' : `Auto-Updated ${updatedLabel}`}
               </span>
             </div>
 

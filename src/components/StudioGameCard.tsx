@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRight,
   Bookmark,
@@ -89,7 +90,9 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
 
   const cardRef = useRef<HTMLElement | null>(null);
   const glowRef = useRef<HTMLDivElement | null>(null);
+  const gotyPopoverRef = useRef<HTMLDivElement | null>(null);
   const hoverVideoTimerRef = useRef<number | null>(null);
+  const closeTimerRef = useRef<number | null>(null);
   const [imgSrc, setImgSrc] = useState(officialCover);
   const [hovered, setHovered] = useState(false);
   const [inlineVideoActive, setInlineVideoActive] = useState(false);
@@ -104,6 +107,21 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
   const isCompared = compareIds.includes(game.id);
   const gotyMeta = getGotyMeta(game);
   const isGoty = Boolean(gotyMeta);
+  const [gotyPopoverLayout, setGotyPopoverLayout] = useState<{
+    isDesktop: boolean;
+    top: number;
+    left: number;
+    side: 'left' | 'right';
+    arrowTopPx: number;
+    maxHeight: number;
+  }>({
+    isDesktop: true,
+    top: 12,
+    left: 12,
+    side: 'right',
+    arrowTopPx: 180,
+    maxHeight: 560,
+  });
 
   useEffect(() => {
     setImgSrc(officialCover);
@@ -207,8 +225,8 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
     el.style.setProperty('--gp-my', `${py.toFixed(1)}px`);
     el.style.setProperty('--gp-spot-opacity', '1');
     if (!reducedMotion) {
-      const rx = ((0.5 - yPct) * 5).toFixed(2);
-      const ry = ((xPct - 0.5) * 6).toFixed(2);
+      const rx = Math.max(-4, Math.min(4, (0.5 - yPct) * 5)).toFixed(2);
+      const ry = Math.max(-4, Math.min(4, (xPct - 0.5) * 6)).toFixed(2);
       el.style.setProperty('--gp-rx', `${rx}deg`);
       el.style.setProperty('--gp-ry', `${ry}deg`);
     }
@@ -218,7 +236,7 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
     }
   };
 
-  const resetPointerTilt = () => {
+  const resetPointerTilt = useCallback(() => {
     const el = cardRef.current;
     if (el) {
       el.style.setProperty('--gp-rx', '0deg');
@@ -228,12 +246,122 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
     if (glowRef.current) {
       glowRef.current.style.opacity = '0';
     }
-  };
+  }, []);
+
+  const cancelGotyClose = useCallback(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }, []);
+
+  const scheduleGotyClose = useCallback(() => {
+    if (hoverVideoTimerRef.current !== null) {
+      window.clearTimeout(hoverVideoTimerRef.current);
+      hoverVideoTimerRef.current = null;
+    }
+    resetPointerTilt();
+    cancelGotyClose();
+    closeTimerRef.current = window.setTimeout(() => {
+      setHovered(false);
+      setInlineVideoActive(false);
+      setInlineMuted(true);
+      closeTimerRef.current = null;
+    }, 120);
+  }, [cancelGotyClose, resetPointerTilt]);
+
+  const updateGotyPopoverPosition = useCallback(() => {
+    const cardEl = cardRef.current;
+    if (!cardEl || typeof window === 'undefined') return;
+    const rect = cardEl.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const isDesktop = vw >= 1024;
+    const maxHeight = Math.max(260, vh - 24);
+
+    if (!isDesktop) {
+      setGotyPopoverLayout({
+        isDesktop: false,
+        top: 12,
+        left: 12,
+        side: 'right',
+        arrowTopPx: 180,
+        maxHeight: Math.round(vh * 0.82),
+      });
+      return;
+    }
+
+    const popWidth = 375;
+    const gap = 14;
+    const margin = 12;
+
+    const rightLeft = rect.right + gap;
+    const leftLeft = rect.left - gap - popWidth;
+
+    let side: 'left' | 'right' = showPopoverLeft ? 'left' : 'right';
+    if (side === 'right' && rightLeft + popWidth > vw - margin) {
+      if (leftLeft >= margin) {
+        side = 'left';
+      }
+    } else if (side === 'left' && leftLeft < margin) {
+      if (rightLeft + popWidth <= vw - margin) {
+        side = 'right';
+      }
+    }
+
+    const rawLeft = side === 'left' ? leftLeft : rightLeft;
+    const left = Math.max(margin, Math.min(vw - popWidth - margin, rawLeft));
+
+    const measuredHeight = gotyPopoverRef.current?.offsetHeight || 500;
+    const effectiveHeight = Math.min(measuredHeight, maxHeight);
+    const cardCenterY = rect.top + rect.height / 2;
+    const rawTop = cardCenterY - effectiveHeight / 2;
+    const top = Math.max(margin, Math.min(vh - effectiveHeight - margin, rawTop));
+    const arrowTopPx = Math.max(24, Math.min(effectiveHeight - 24, cardCenterY - top));
+
+    setGotyPopoverLayout({
+      isDesktop: true,
+      top: Math.round(top),
+      left: Math.round(left),
+      side,
+      arrowTopPx: Math.round(arrowTopPx),
+      maxHeight: Math.round(maxHeight),
+    });
+  }, [showPopoverLeft]);
+
+  useLayoutEffect(() => {
+    if (!isGoty || !hovered) return;
+    updateGotyPopoverPosition();
+
+    let rafId = 0;
+    const scheduleUpdate = () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        updateGotyPopoverPosition();
+      });
+    };
+
+    const settleRaf = window.requestAnimationFrame(() => {
+      updateGotyPopoverPosition();
+    });
+
+    window.addEventListener('scroll', scheduleUpdate, true);
+    window.addEventListener('resize', scheduleUpdate);
+    return () => {
+      window.cancelAnimationFrame(settleRaf);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate, true);
+      window.removeEventListener('resize', scheduleUpdate);
+    };
+  }, [isGoty, hovered, updateGotyPopoverPosition, liveData, popoverMediaMode]);
 
   useEffect(() => {
     return () => {
       if (hoverVideoTimerRef.current !== null) {
         window.clearTimeout(hoverVideoTimerRef.current);
+      }
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
       }
     };
   }, []);
@@ -420,6 +548,9 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
       }}
       onMouseMove={handlePointerMove}
       onMouseEnter={() => {
+        if (isGoty) {
+          cancelGotyClose();
+        }
         setFocusedGameId(game.id);
         setActiveShotIndex(0);
         setPopoverMediaMode('screenshots');
@@ -439,6 +570,10 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
         }
       }}
       onMouseLeave={() => {
+        if (isGoty) {
+          scheduleGotyClose();
+          return;
+        }
         setHovered(false);
         setInlineVideoActive(false);
         setInlineMuted(true);
@@ -448,7 +583,7 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
         }
         resetPointerTilt();
       }}
-      className={`group/card gp-card-3d gp-spotlight-card relative min-w-0 cursor-pointer rounded-lg sm:rounded-xl backdrop-blur-md flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 ${
+      className={`group/card gp-card-3d gp-spotlight-card relative self-stretch min-w-0 cursor-pointer rounded-lg sm:rounded-xl backdrop-blur-md flex flex-col justify-between focus-visible:outline-2 focus-visible:outline-offset-2 ${
         isGoty
           ? `gp-goty-card focus-visible:outline-[#FFD700] ${hovered ? 'z-30' : 'z-10'}`
           : `border bg-white/92 dark:bg-[#13111B]/92 focus-visible:outline-[#C084FC] ${
@@ -778,35 +913,13 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
         </div>
       </div>
 
-      {/* Steam-style Hover Comment & Screenshot Box */}
-      {hovered && (
-        <div
-          role="dialog"
-          aria-label={`${game.title} preview`}
-          onClick={(e) => e.stopPropagation()}
-          className={`animate-panel-pop fixed inset-x-3 bottom-3 max-h-[82vh] overflow-y-auto lg:overflow-visible lg:max-h-none lg:inset-x-auto lg:bottom-auto lg:absolute lg:top-1/2 lg:-translate-y-1/2 z-50 lg:w-[375px] rounded-2xl p-4 space-y-3 ${
-            isGoty
-              ? 'gp-goty-card shadow-[0_20px_50px_rgba(180,83,9,0.34)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.88),0_0_42px_rgba(245,158,11,0.45)]'
-              : 'border border-purple-400/55 fluent-acrylic-elevated shadow-[0_20px_50px_rgba(15,23,42,0.28)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_38px_rgba(147,51,234,0.45)]'
-          } ${
-            showPopoverLeft ? 'lg:right-[calc(100%+14px)]' : 'lg:left-[calc(100%+14px)]'
-          }`}
-        >
-          {/* Side Pointer Arrow on Desktop */}
-          <div
-            aria-hidden="true"
-            className={`hidden lg:block absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 ${
-              isGoty
-                ? 'bg-[#FEF3C7] dark:bg-[#19140C] border-amber-600/75 dark:border-[#FFD700]/70'
-                : 'bg-white dark:bg-[#191625] border-purple-400/55'
-            } ${
-              showPopoverLeft
-                ? '-right-2 border-t border-r'
-                : '-left-2 border-b border-l'
-            }`}
-          />
+      {/* Steam-style Hover Comment & Screenshot Box (Non-GOTY inline; GOTY portaled to document.body with position: fixed) */}
+      {(() => {
+        if (!hovered) return null;
 
-          {/* Header: Title & Release Date */}
+        const renderPopoverInner = () => (
+          <>
+            {/* Header: Title & Release Date */}
           <div>
             {game.steamAppId && (
               <div className={`text-[10px] font-mono tabular-nums mb-0.5 ${isGoty ? 'text-slate-700 dark:text-amber-200/80' : 'text-slate-500 dark:text-slate-400'}`}>
@@ -1028,6 +1141,7 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
                 <button
                   type="button"
                   onClick={() => {
+                    cancelGotyClose();
                     setHovered(false);
                     onQuickView(game);
                   }}
@@ -1047,8 +1161,82 @@ export const StudioGameCard: React.FC<StudioGameCardProps> = ({
               </button>
             </div>
           </div>
-        </div>
-      )}
+          </>
+        );
+
+        if (!isGoty) {
+          return (
+            <div
+              role="dialog"
+              aria-label={`${game.title} preview`}
+              onClick={(e) => e.stopPropagation()}
+              className={`animate-panel-pop fixed inset-x-3 bottom-3 max-h-[82vh] overflow-y-auto lg:overflow-visible lg:max-h-none lg:inset-x-auto lg:bottom-auto lg:absolute lg:top-1/2 lg:-translate-y-1/2 z-50 lg:w-[375px] rounded-2xl p-4 space-y-3 border border-purple-400/55 fluent-acrylic-elevated shadow-[0_20px_50px_rgba(15,23,42,0.28)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.85),0_0_38px_rgba(147,51,234,0.45)] ${
+                showPopoverLeft ? 'lg:right-[calc(100%+14px)]' : 'lg:left-[calc(100%+14px)]'
+              }`}
+            >
+              <div
+                aria-hidden="true"
+                className={`hidden lg:block absolute top-1/2 -translate-y-1/2 w-3.5 h-3.5 rotate-45 bg-white dark:bg-[#191625] border-purple-400/55 ${
+                  showPopoverLeft
+                    ? '-right-2 border-t border-r'
+                    : '-left-2 border-b border-l'
+                }`}
+              />
+              {renderPopoverInner()}
+            </div>
+          );
+        }
+
+        if (typeof document === 'undefined') return null;
+
+        return createPortal(
+          <div
+            ref={gotyPopoverRef}
+            role="dialog"
+            aria-label={`${game.title} preview`}
+            onMouseEnter={cancelGotyClose}
+            onMouseLeave={scheduleGotyClose}
+            onClick={(e) => e.stopPropagation()}
+            style={
+              gotyPopoverLayout.isDesktop
+                ? {
+                    position: 'fixed',
+                    zIndex: 60,
+                    top: gotyPopoverLayout.top,
+                    left: gotyPopoverLayout.left,
+                    width: 375,
+                  }
+                : {
+                    position: 'fixed',
+                    zIndex: 60,
+                    left: 12,
+                    right: 12,
+                    bottom: 12,
+                  }
+            }
+            className="animate-panel-pop overflow-visible"
+          >
+            {gotyPopoverLayout.isDesktop && (
+              <div
+                aria-hidden="true"
+                style={{ top: gotyPopoverLayout.arrowTopPx }}
+                className={`hidden lg:block absolute -translate-y-1/2 z-20 w-3.5 h-3.5 rotate-45 bg-[#FEF3C7] dark:bg-[#19140C] border-amber-600/75 dark:border-[#FFD700]/70 ${
+                  gotyPopoverLayout.side === 'left'
+                    ? '-right-1.5 border-t border-r'
+                    : '-left-1.5 border-b border-l'
+                }`}
+              />
+            )}
+            <div
+              style={{ maxHeight: gotyPopoverLayout.maxHeight }}
+              className="gp-goty-card overflow-y-auto rounded-2xl p-4 space-y-3 shadow-[0_20px_50px_rgba(180,83,9,0.34)] dark:shadow-[0_24px_60px_rgba(0,0,0,0.88),0_0_42px_rgba(245,158,11,0.45)]"
+            >
+              {renderPopoverInner()}
+            </div>
+          </div>,
+          document.body
+        );
+      })()}
     </article>
   );
 };

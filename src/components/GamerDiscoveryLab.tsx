@@ -13,6 +13,7 @@ import {
   Flame,
   Gauge,
   GitCompareArrows,
+  HelpCircle,
   Layers,
   Link2,
   ListChecks,
@@ -59,6 +60,8 @@ import {
 import { playSuccessChime, playWheelTick } from '../utils/uiAudio';
 import { copyTextReliable } from '../utils/clipboard';
 import { GotyBadge } from './GotyBadge';
+import { DailyPuzzlePanel } from './DailyPuzzlePanel';
+import { WeeklyVersusCard } from './WeeklyVersusCard';
 import {
   CANONICAL_GENRES,
   getGotyMeta,
@@ -88,7 +91,7 @@ import {
   type PcRigProfile,
 } from '../utils/pcCompatibility';
 
-type LabTab = 'wheel' | 'matcher' | 'squad' | 'collections' | 'radar' | 'countdowns';
+type LabTab = 'wheel' | 'daily' | 'matcher' | 'squad' | 'collections' | 'radar' | 'countdowns';
 type PriceCeiling = 'any' | 'free' | 'under1500' | 'under3000';
 type MoodChoice = 'adrenaline' | 'story' | 'chill' | 'tactical';
 type WorldScaleChoice = 'openworld' | 'cinematic' | 'arena';
@@ -991,6 +994,21 @@ export const GamerDiscoveryLab: React.FC<GamerDiscoveryLabProps> = ({
           <button
             type="button"
             role="tab"
+            aria-selected={activeTab === 'daily'}
+            onClick={() => setActiveTab('daily')}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+              activeTab === 'daily'
+                ? 'bg-gradient-to-r from-[#F59E0B] to-[#EC4899] text-white shadow-md'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            Daily Puzzle
+          </button>
+
+          <button
+            type="button"
+            role="tab"
             aria-selected={activeTab === 'matcher'}
             onClick={() => setActiveTab('matcher')}
             className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
@@ -1226,6 +1244,9 @@ export const GamerDiscoveryLab: React.FC<GamerDiscoveryLabProps> = ({
 
       {/* Main Container Panel */}
       <div className="fluent-acrylic adaptive-hero-panel rounded-2xl p-4 sm:p-6 transition-all duration-500">
+        {/* ================= TAB: DAILY GUESS THE GAME PUZZLE ================= */}
+        {activeTab === 'daily' && <DailyPuzzlePanel onOpenGame={onOpenGame} />}
+
         {/* ================= TAB 1: SPIN-THE-WHEEL ================= */}
         {activeTab === 'wheel' && (
           <div className="animate-panel-pop grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
@@ -2810,6 +2831,9 @@ export const GamerDiscoveryLab: React.FC<GamerDiscoveryLabProps> = ({
           </div>
         );
       })()}
+
+      {/* Weekly Versus Showdown Poll Card */}
+      <WeeklyVersusCard />
     </section>
   );
 };

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import Hls from 'hls.js';
 import type { SteamTrailerInfo } from '../data/studioGames';
+import { setTrailerDucking } from '../utils/ambientAudioEngine';
 
 interface TrailerVideoPlayerProps {
   trailer: SteamTrailerInfo;
@@ -22,12 +23,27 @@ export const TrailerVideoPlayer: React.FC<TrailerVideoPlayerProps> = ({
   className = '',
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const playerId = useId();
   const [playbackError, setPlaybackError] = useState(false);
+
+  const syncDucking = () => {
+    const video = videoRef.current;
+    const isAudiblyPlaying = Boolean(video && !video.paused && !video.ended && !video.muted);
+    setTrailerDucking(`trailer-${playerId}`, isAudiblyPlaying);
+  };
+
+  useEffect(() => {
+    return () => {
+      setTrailerDucking(`trailer-${playerId}`, false);
+    };
+  }, [playerId]);
 
   useEffect(() => {
     const video = videoRef.current;
     if (!video || mutedOverride === undefined) return;
     video.muted = mutedOverride;
+    syncDucking();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mutedOverride]);
 
   useEffect(() => {
@@ -81,10 +97,12 @@ export const TrailerVideoPlayer: React.FC<TrailerVideoPlayerProps> = ({
       if (hlsInstance) {
         hlsInstance.destroy();
       }
+      setTrailerDucking(`trailer-${playerId}`, false);
       video.removeAttribute('src');
       video.load();
     };
-  }, [trailer, autoPlayMuted]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trailer, autoPlayMuted, playerId]);
 
   if (playbackError) {
     return (
@@ -119,7 +137,14 @@ export const TrailerVideoPlayer: React.FC<TrailerVideoPlayerProps> = ({
       preload={compactPreview ? 'auto' : 'metadata'}
       poster={trailer.thumbnail || fallbackPoster}
       className={`w-full h-full ${compactPreview ? 'object-cover' : 'object-contain'} bg-black ${className}`}
-      onError={() => setPlaybackError(true)}
+      onPlay={syncDucking}
+      onPause={syncDucking}
+      onEnded={syncDucking}
+      onVolumeChange={syncDucking}
+      onError={() => {
+        setTrailerDucking(`trailer-${playerId}`, false);
+        setPlaybackError(true);
+      }}
     />
   );
 };

@@ -133,6 +133,11 @@
           "description": "Optional HTTPS, /api/thumb proxy, or local /assets/avatars/ character portrait URL for the reviewer.",
           "maxLength": 500
         },
+        "authorFrameId": {
+          "type": "string",
+          "description": "Optional public cosmetic avatar frame ID unlocked by the reviewer.",
+          "enum": ["player-one", "rig-tinkerer", "backlog-slayer", "hardware-guru", "goty-hunter"]
+        },
         "rating": {
           "type": "number",
           "description": "Integer star rating from 1 to 5."
@@ -320,6 +325,25 @@
         "showSideCharacters": {
           "type": "boolean",
           "description": "Toggle for decorative side character renders."
+        },
+        "selectedFrameId": {
+          "type": "string",
+          "description": "Equipped unlockable avatar frame ID.",
+          "enum": ["player-one", "rig-tinkerer", "backlog-slayer", "hardware-guru", "goty-hunter"]
+        },
+        "dailyStreak": {
+          "type": "number",
+          "description": "Current Daily Guess the Game puzzle streak count (0 to 9999)."
+        },
+        "dailySolvedCount": {
+          "type": "number",
+          "description": "Total Daily Guess the Game puzzles solved (0 to 9999)."
+        },
+        "lastDailyDate": {
+          "type": "string",
+          "description": "Last solved Daily Puzzle date in YYYY-MM-DD format.",
+          "maxLength": 16,
+          "pattern": "^([0-9]{4}-[0-9]{2}-[0-9]{2})?$"
         },
         "updatedAt": {
           "type": "string",
@@ -630,6 +654,71 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["collectionId", "authorUid", "voteType", "createdAt"]
+    },
+    "CommunityPoll": {
+      "title": "CommunityPoll",
+      "description": "Weekly Versus Showdown poll published exclusively by the hub owner.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "optionA": { "type": "object", "description": "Contender A with label, subtitle, and proxied imageUrl." },
+        "optionB": { "type": "object", "description": "Contender B with label, subtitle, and proxied imageUrl." },
+        "active": { "type": "boolean" },
+        "closesAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "optionA", "optionB", "active", "closesAt", "updatedAt"]
+    },
+    "CommunityPollVote": {
+      "title": "CommunityPollVote",
+      "description": "Deterministic 1-vote-per-user document ({pollId}_{uid}) for a Weekly Versus Showdown (zero email PII).",
+      "type": "object",
+      "properties": {
+        "pollId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "choice": { "type": "string", "enum": ["A", "B"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["pollId", "authorUid", "choice", "updatedAt"]
+    },
+    "SiteCurationConfig": {
+      "title": "SiteCurationConfig",
+      "description": "Global site curation config (/siteConfig/curation) for pinned Game of the Week and live announcement banner, writable strictly by verified owner.",
+      "type": "object",
+      "properties": {
+        "pinnedGameId": { "type": "string", "maxLength": 80, "pattern": "^([a-zA-Z0-9_\\-]+)?$" },
+        "pinnedHeadline": { "type": "string", "maxLength": 140 },
+        "pinnedEnabled": { "type": "boolean" },
+        "bannerEnabled": { "type": "boolean" },
+        "bannerMessage": { "type": "string", "maxLength": 200 },
+        "bannerTargetUrl": { "type": "string", "maxLength": 500 },
+        "bannerGameId": { "type": "string", "maxLength": 80, "pattern": "^([a-zA-Z0-9_\\-]+)?$" },
+        "bannerAccent": { "type": "string", "enum": ["emerald", "amber", "violet"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "pinnedGameId",
+        "pinnedHeadline",
+        "pinnedEnabled",
+        "bannerEnabled",
+        "bannerMessage",
+        "bannerTargetUrl",
+        "bannerGameId",
+        "bannerAccent",
+        "updatedAt"
+      ]
+    },
+    "EditorPick": {
+      "title": "EditorPick",
+      "description": "Verified owner Editor's Pick blurb displayed on a specific Game Detail page.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "note": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["active"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "note", "status", "updatedAt"]
     }
   },
   "firestore": {
@@ -710,6 +799,30 @@
         "$ref": "#/entities/CuratedCollectionVote"
       },
       "description": "Deterministic 1-vote-per-user upvotes on public curated collections."
+    },
+    "/communityPolls/{pollId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityPoll"
+      },
+      "description": "Publicly readable Weekly Versus Showdown polls; create, update, and delete strictly restricted to verified hub owner."
+    },
+    "/communityPollVotes/{voteId}": {
+      "schema": {
+        "$ref": "#/entities/CommunityPollVote"
+      },
+      "description": "Publicly countable Weekly Versus Showdown votes keyed by {pollId}_{uid} (zero email PII)."
+    },
+    "/siteConfig/curation": {
+      "schema": {
+        "$ref": "#/entities/SiteCurationConfig"
+      },
+      "description": "Publicly gettable (non-listable) live curation settings strictly writable by verified owner (hemani2183@gmail.com)."
+    },
+    "/editorPicks/{gameId}": {
+      "schema": {
+        "$ref": "#/entities/EditorPick"
+      },
+      "description": "Publicly readable active Editor's Pick blurbs per game; writes strictly locked to verified owner (hemani2183@gmail.com)."
     }
   }
 }

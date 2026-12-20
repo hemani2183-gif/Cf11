@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import {
+  Award,
   Check,
   Coins,
   Cpu,
@@ -7,6 +8,7 @@ import {
   LayoutGrid,
   List,
   Loader2,
+  Lock,
   LogIn,
   LogOut,
   Monitor,
@@ -14,6 +16,7 @@ import {
   Palette,
   RotateCcw,
   ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   Trash2,
@@ -45,11 +48,18 @@ import {
   getEffectiveRigHardware,
   isPcRigComplete,
 } from '../utils/pcCompatibility';
+import {
+  RANK_FRAMES,
+  calculateGamerXp,
+  isFrameUnlocked,
+} from '../utils/progression';
+import { AvatarWithFrame } from './AvatarWithFrame';
 
 interface SettingsMenuProps {
   open: boolean;
   onClose: () => void;
   onOpenUpload: () => void;
+  onOpenCuration?: () => void;
 }
 
 const SCALE_PRESETS = [75, 100, 125, 150];
@@ -58,6 +68,7 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
   open,
   onClose,
   onOpenUpload,
+  onOpenCuration,
 }) => {
   const { user, isOwner, authBusy, signInWithGoogle, signOutUser } = useAuth();
   const {
@@ -72,6 +83,9 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     uiAudioEnabled,
     layoutMode,
     showSideCharacters,
+    selectedFrameId,
+    dailyStreak,
+    dailySolvedCount,
     internetMbps,
     weeklyPlayHours,
     syncingPrefs,
@@ -85,14 +99,33 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
     setUiAudio,
     setLayoutMode,
     setShowSideCharacters,
+    setSelectedFrameId,
     setInternetMbps,
     setWeeklyPlayHours,
     resetPreferences,
   } = usePreferences();
-  const { pcRig, setRigModalOpen } = useGamerTools();
+  const {
+    savedPcRig: pcRig,
+    isSimulatingRig,
+    simulatedBuildLabel,
+    setRigModalOpen,
+    backlogMap,
+    myReviewsCount,
+    myHelpfulVotesCount,
+    setWrappedModalOpen,
+  } = useGamerTools();
   const { removedEntries, restoringGameId, restoreGame } = useCatalog();
   const rigConfigured = isPcRigComplete(pcRig);
   const effRig = getEffectiveRigHardware(pcRig);
+
+  const playedGamesCount = Object.values(backlogMap).filter((e) => e.status === 'played').length;
+  const xpStats = calculateGamerXp({
+    reviewsCount: myReviewsCount,
+    helpfulVotesCount: myHelpfulVotesCount,
+    dailySolvedCount,
+    dailyStreak,
+    playedGamesCount,
+  });
 
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -147,14 +180,12 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
           {/* 1. Account Section */}
           <div className="rounded-xl border border-slate-200 dark:border-purple-300/15 bg-slate-100/80 dark:bg-[#12101C]/85 p-3.5 space-y-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="relative w-11 h-11 rounded-full overflow-hidden border-2 border-[#7C3AED] dark:border-[#C084FC] shrink-0 bg-gradient-to-b from-[#2A1F47] to-[#110E1A]">
-                <img
-                  src={selectedAvatar.portraitUrl}
-                  alt={selectedAvatar.characterName}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover object-top"
-                />
-              </div>
+              <AvatarWithFrame
+                src={selectedAvatar.portraitUrl}
+                alt={selectedAvatar.characterName}
+                frameId={selectedFrameId}
+                size="lg"
+              />
 
               <div className="min-w-0 flex-1">
                 {user ? (
@@ -201,6 +232,19 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                       Upload Release
                     </button>
                   )}
+                  {isOwner && onOpenCuration && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenCuration();
+                      }}
+                      className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-amber-500/45 bg-amber-500/12 hover:bg-amber-500/20 px-3 py-2 text-xs font-semibold text-amber-900 dark:text-amber-200 transition-colors whitespace-nowrap"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Owner Curation Studio
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={authBusy}
@@ -225,6 +269,106 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                   {authBusy ? 'Signing In...' : 'Sign in with Google'}
                 </button>
               )}
+            </div>
+          </div>
+
+          {/* 1b. Reviewer Rank, XP Bar, Avatar Frame Picker & My GP Wrapped */}
+          <div className="rounded-xl border border-slate-200 dark:border-purple-300/15 bg-slate-100/80 dark:bg-[#12101C]/85 p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <Award className="w-4 h-4 text-amber-500 shrink-0" />
+                <div className="min-w-0">
+                  <div className={`text-xs font-bold truncate ${xpStats.currentRank.badgeColorClass}`}>
+                    {xpStats.currentRank.rankTitle}
+                  </div>
+                  <div className="text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                    {xpStats.totalXp.toLocaleString()} XP
+                    {xpStats.nextRank
+                      ? ` · ${xpStats.nextRank.minXp - xpStats.totalXp} to ${xpStats.nextRank.rankTitle}`
+                      : ' · Max Rank'}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  setWrappedModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-[#7C3AED] to-[#EC4899] hover:brightness-110 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap shrink-0 transition-all"
+              >
+                <Sparkles className="w-3 h-3" />
+                My GP Wrapped
+              </button>
+            </div>
+
+            <div className="h-2 w-full rounded-full bg-slate-200 dark:bg-white/[0.08] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#7C3AED] via-[#EC4899] to-[#F59E0B] transition-all duration-500"
+                style={{ width: `${xpStats.progressPercent}%` }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-1 text-[10px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <span>{xpStats.reviewsCount} reviews (+{xpStats.reviewsXp})</span>
+              <span>{xpStats.helpfulVotesCount} helpful (+{xpStats.helpfulVotesXp})</span>
+              <span>{xpStats.dailySolvedCount} daily (+{xpStats.dailyXp + xpStats.streakBonusXp})</span>
+              <span>{xpStats.playedGamesCount} played (+{xpStats.playedXp})</span>
+            </div>
+
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/80 dark:border-white/[0.06]">
+              <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
+                Avatar Frame Picker
+              </div>
+              <div className="grid grid-cols-5 gap-1.5">
+                {RANK_FRAMES.map((frame) => {
+                  const unlocked = isFrameUnlocked(frame.id, xpStats.totalXp);
+                  const active = selectedFrameId === frame.id;
+                  return (
+                    <button
+                      key={frame.id}
+                      type="button"
+                      disabled={!unlocked}
+                      onClick={() => setSelectedFrameId(frame.id)}
+                      title={
+                        unlocked
+                          ? `${frame.rankTitle} — ${frame.frameLabel}`
+                          : `Unlock at ${frame.minXp} XP (${frame.rankTitle})`
+                      }
+                      aria-label={
+                        unlocked
+                          ? `Equip ${frame.rankTitle} frame`
+                          : `${frame.rankTitle} frame locked, requires ${frame.minXp} XP`
+                      }
+                      aria-pressed={active}
+                      className={`relative flex flex-col items-center gap-1 rounded-lg p-1.5 border text-[9px] font-semibold transition-all ${
+                        active
+                          ? 'border-[#7C3AED] dark:border-[#C084FC] bg-white dark:bg-white/[0.1]'
+                          : unlocked
+                            ? 'border-slate-200 dark:border-white/10 bg-white/60 dark:bg-white/[0.03] hover:border-purple-400/50'
+                            : 'border-slate-200/60 dark:border-white/[0.06] bg-slate-200/40 dark:bg-white/[0.02] opacity-55 cursor-not-allowed'
+                      }`}
+                    >
+                      <span
+                        className="w-6 h-6 rounded-full flex items-center justify-center p-[2px]"
+                        style={{ background: frame.swatchGradient }}
+                      >
+                        <span className="w-full h-full rounded-full bg-[#120F1D] flex items-center justify-center">
+                          {unlocked ? (
+                            active ? <Check className="w-2.5 h-2.5 text-white" /> : null
+                          ) : (
+                            <Lock className="w-2.5 h-2.5 text-slate-400" />
+                          )}
+                        </span>
+                      </span>
+                      <span className="truncate w-full text-center font-mono">
+                        {unlocked ? frame.rankTitle.split(' ')[0] : `${frame.minXp}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -627,11 +771,13 @@ export const SettingsMenu: React.FC<SettingsMenuProps> = ({
                   My PC &amp; Handheld Rig
                 </div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                  {rigConfigured
-                    ? effRig.handheld !== 'desktop'
-                      ? `${HANDHELD_PRESETS[effRig.handheld].shortLabel} · ${effRig.ramGb} GB · ${effRig.resolution.toUpperCase()}`
-                      : `${effRig.gpuText} · ${effRig.ramGb} GB · ${effRig.resolution.toUpperCase()}`
-                    : 'Save once for automatic live FPS tags'}
+                  {isSimulatingRig
+                    ? `Simulating: ${simulatedBuildLabel}`
+                    : rigConfigured
+                      ? effRig.handheld !== 'desktop'
+                        ? `${HANDHELD_PRESETS[effRig.handheld].shortLabel} · ${effRig.ramGb} GB · ${effRig.resolution.toUpperCase()}`
+                        : `${effRig.gpuText} · ${effRig.ramGb} GB · ${effRig.resolution.toUpperCase()}`
+                      : 'Save once for automatic live FPS tags'}
                 </div>
               </div>
             </div>

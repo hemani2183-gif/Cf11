@@ -134,6 +134,7 @@ service cloud.firestore {
           'authorUid',
           'authorName',
           'authorPhotoUrl',
+          'authorFrameId',
           'rating',
           'comment',
           'rigGpu',
@@ -146,6 +147,7 @@ service cloud.firestore {
         && data.authorUid is string && isValidId(data.authorUid)
         && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60
         && (!('authorPhotoUrl' in data) || isValidReviewPhotoUrl(data.authorPhotoUrl))
+        && (!('authorFrameId' in data) || isValidFrameId(data.authorFrameId))
         && data.rating is int && data.rating >= 1 && data.rating <= 5
         && data.comment is string && data.comment.size() >= 3 && data.comment.size() <= 1000
         && (!('rigGpu' in data) || (data.rigGpu is string && data.rigGpu.size() <= 80))
@@ -153,6 +155,10 @@ service cloud.firestore {
         && (!('reportedFps' in data) || (data.reportedFps is string && data.reportedFps.size() <= 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidFrameId(frameId) {
+      return frameId is string && frameId in ['player-one', 'rig-tinkerer', 'backlog-slayer', 'hardware-guru', 'goty-hunter'];
     }
 
     function isValidGameReviewVote(data) {
@@ -191,6 +197,10 @@ service cloud.firestore {
           'accentColor',
           'layoutMode',
           'showSideCharacters',
+          'selectedFrameId',
+          'dailyStreak',
+          'dailySolvedCount',
+          'lastDailyDate',
           'updatedAt'
         ])
         && data.avatarId is string && data.avatarId.size() >= 1 && data.avatarId.size() <= 64 && data.avatarId.matches('^[a-zA-Z0-9_\\-]+$')
@@ -208,6 +218,10 @@ service cloud.firestore {
         && (!('accentColor' in data) || (data.accentColor is string && data.accentColor in ['violet', 'emerald', 'rose', 'amber', 'cyan']))
         && (!('layoutMode' in data) || (data.layoutMode is string && data.layoutMode in ['grid', 'compact']))
         && (!('showSideCharacters' in data) || (data.showSideCharacters is bool))
+        && (!('selectedFrameId' in data) || isValidFrameId(data.selectedFrameId))
+        && (!('dailyStreak' in data) || (data.dailyStreak is number && data.dailyStreak >= 0 && data.dailyStreak <= 9999))
+        && (!('dailySolvedCount' in data) || (data.dailySolvedCount is number && data.dailySolvedCount >= 0 && data.dailySolvedCount <= 9999))
+        && (!('lastDailyDate' in data) || (data.lastDailyDate is string && data.lastDailyDate.size() <= 16 && data.lastDailyDate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$')))
         && data.updatedAt is timestamp && data.updatedAt == request.time;
     }
 
@@ -354,6 +368,88 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidPollOption(opt) {
+      return opt is map
+        && opt.keys().hasAll(['label', 'subtitle', 'imageUrl'])
+        && opt.keys().hasOnly(['label', 'subtitle', 'imageUrl'])
+        && opt.label is string && opt.label.size() >= 1 && opt.label.size() <= 60
+        && opt.subtitle is string && opt.subtitle.size() <= 100
+        && isValidPhotoUrl(opt.imageUrl);
+    }
+
+    function isValidCommunityPoll(data) {
+      return data.keys().hasAll(['title', 'optionA', 'optionB', 'active', 'closesAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'optionA', 'optionB', 'active', 'closesAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && isValidPollOption(data.optionA)
+        && isValidPollOption(data.optionB)
+        && data.active is bool
+        && data.closesAt is timestamp
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidCommunityPollVote(data) {
+      return data.keys().hasAll(['pollId', 'authorUid', 'choice', 'updatedAt'])
+        && data.keys().hasOnly(['pollId', 'authorUid', 'choice', 'updatedAt'])
+        && data.pollId is string && data.pollId.size() >= 1 && data.pollId.size() <= 80 && data.pollId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.authorUid is string && isValidId(data.authorUid)
+        && data.choice is string && data.choice in ['A', 'B']
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidBannerTargetUrl(url) {
+      return url is string
+        && url.size() <= 500
+        && (
+          url == ''
+          || url.matches('^https://.*')
+          || url.matches('^#[a-zA-Z0-9_\\-=&%]+$')
+        );
+    }
+
+    function isValidSiteCuration(data) {
+      return data.keys().hasAll([
+          'pinnedGameId',
+          'pinnedHeadline',
+          'pinnedEnabled',
+          'bannerEnabled',
+          'bannerMessage',
+          'bannerTargetUrl',
+          'bannerGameId',
+          'bannerAccent',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pinnedGameId',
+          'pinnedHeadline',
+          'pinnedEnabled',
+          'bannerEnabled',
+          'bannerMessage',
+          'bannerTargetUrl',
+          'bannerGameId',
+          'bannerAccent',
+          'updatedAt'
+        ])
+        && data.pinnedGameId is string && data.pinnedGameId.size() <= 80 && data.pinnedGameId.matches('^([a-zA-Z0-9_\\-]+)?$')
+        && data.pinnedHeadline is string && data.pinnedHeadline.size() <= 140
+        && data.pinnedEnabled is bool
+        && data.bannerEnabled is bool
+        && data.bannerMessage is string && data.bannerMessage.size() <= 200
+        && isValidBannerTargetUrl(data.bannerTargetUrl)
+        && data.bannerGameId is string && data.bannerGameId.size() <= 80 && data.bannerGameId.matches('^([a-zA-Z0-9_\\-]+)?$')
+        && data.bannerAccent is string && data.bannerAccent in ['emerald', 'amber', 'violet']
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
+    function isValidEditorPick(data) {
+      return data.keys().hasAll(['gameId', 'note', 'status', 'updatedAt'])
+        && data.keys().hasOnly(['gameId', 'note', 'status', 'updatedAt'])
+        && data.gameId is string && data.gameId.size() >= 1 && data.gameId.size() <= 80 && data.gameId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 240
+        && data.status is string && data.status == 'active'
+        && data.updatedAt is timestamp && data.updatedAt == request.time;
+    }
+
     match /releases/{releaseId} {
       // Public catalog browsing & downloading (zero PII stored in Release documents)
       allow get: if isValidId(releaseId);
@@ -417,6 +513,7 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly([
           'authorName',
           'authorPhotoUrl',
+          'authorFrameId',
           'rating',
           'comment',
           'rigGpu',
@@ -608,6 +705,112 @@ service cloud.firestore {
       allow delete: if isValidVoteId(voteId) && (
         isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
       );
+    }
+
+    match /communityPolls/{pollId} {
+      // Publicly readable Weekly Versus Showdown polls (zero PII stored)
+      allow get: if isValidId(pollId);
+      allow list: if resource.data.active == true;
+
+      // Strictly locked to verified hub owner (hemani2183@gmail.com)
+      allow create: if isAdmin()
+        && isValidId(pollId)
+        && isValidCommunityPoll(incoming());
+
+      allow update: if isAdmin()
+        && isValidId(pollId)
+        && isValidCommunityPoll(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'optionA',
+          'optionB',
+          'active',
+          'closesAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(pollId);
+    }
+
+    match /communityPollVotes/{voteId} {
+      // Publicly countable poll votes (zero email PII stored)
+      allow get: if isValidVoteId(voteId);
+      allow list: if resource.data.choice in ['A', 'B'];
+
+      // Deterministic 1 vote per verified Google user per poll
+      allow create: if isVerified()
+        && isValidVoteId(voteId)
+        && isValidCommunityPollVote(incoming())
+        && voteId == incoming().pollId + '_' + request.auth.uid
+        && incoming().authorUid == request.auth.uid
+        && exists(/databases/$(database)/documents/communityPolls/$(incoming().pollId));
+
+      allow update: if isVerified()
+        && isValidVoteId(voteId)
+        && isValidCommunityPollVote(incoming())
+        && voteId == incoming().pollId + '_' + request.auth.uid
+        && existing().authorUid == request.auth.uid
+        && incoming().authorUid == existing().authorUid
+        && incoming().pollId == existing().pollId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['choice', 'updatedAt']);
+
+      allow delete: if isValidVoteId(voteId) && (
+        isAdmin() || (isVerified() && existing().authorUid == request.auth.uid)
+      );
+    }
+
+    match /siteConfig/{docId} {
+      // Single public site curation doc (non-listable, zero PII)
+      allow get: if docId == 'curation';
+      allow list: if false;
+
+      // Strictly locked to verified hub owner (hemani2183@gmail.com)
+      allow create: if isAdmin()
+        && docId == 'curation'
+        && isValidSiteCuration(incoming());
+
+      allow update: if isAdmin()
+        && docId == 'curation'
+        && isValidSiteCuration(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'pinnedGameId',
+          'pinnedHeadline',
+          'pinnedEnabled',
+          'bannerEnabled',
+          'bannerMessage',
+          'bannerTargetUrl',
+          'bannerGameId',
+          'bannerAccent',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && docId == 'curation';
+    }
+
+    match /editorPicks/{gameId} {
+      // Publicly readable active Editor's Pick blurbs (zero PII)
+      allow get: if isValidId(gameId);
+      allow list: if resource.data.status == 'active';
+
+      // Strictly locked to verified hub owner (hemani2183@gmail.com)
+      allow create: if isAdmin()
+        && isValidId(gameId)
+        && incoming().gameId == gameId
+        && isValidEditorPick(incoming());
+
+      allow update: if isAdmin()
+        && isValidId(gameId)
+        && incoming().gameId == gameId
+        && existing().gameId == gameId
+        && isValidEditorPick(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'gameId',
+          'note',
+          'status',
+          'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(gameId);
     }
   }
 }

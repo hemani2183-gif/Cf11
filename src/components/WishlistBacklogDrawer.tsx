@@ -85,6 +85,7 @@ export const WishlistBacklogDrawer: React.FC<WishlistBacklogDrawerProps> = ({
     setBacklogDrawerOpen,
     steamSync,
     liveEpicFreeTitles,
+    setWrappedModalOpen,
   } = useGamerTools();
 
   const [mode, setMode] = useState<DrawerMode>('list');
@@ -472,14 +473,27 @@ export const WishlistBacklogDrawer: React.FC<WishlistBacklogDrawerProps> = ({
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => setBacklogDrawerOpen(false)}
-            aria-label="Close wishlist drawer"
-            className="rounded-lg p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08]"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setBacklogDrawerOpen(false);
+                setWrappedModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#7C3AED] to-[#EC4899] hover:brightness-110 px-2.5 py-1.5 text-[11px] font-semibold text-white whitespace-nowrap transition-all"
+            >
+              <Sparkles className="w-3 h-3" />
+              My GP Wrapped
+            </button>
+            <button
+              type="button"
+              onClick={() => setBacklogDrawerOpen(false)}
+              aria-label="Close wishlist drawer"
+              className="rounded-lg p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/70 dark:hover:bg-white/[0.08]"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Top Drawer Mode Switcher */}

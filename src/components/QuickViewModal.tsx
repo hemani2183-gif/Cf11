@@ -42,9 +42,12 @@ import {
   evaluatePcCompatibility,
   isPcRigComplete,
 } from '../utils/pcCompatibility';
+import { getGamePortHealth } from '../data/portHealth';
+import { PortHealthBadge } from './PortHealthBadge';
 import { TrailerVideoPlayer } from './TrailerVideoPlayer';
 import { PerfMeterBadge } from './KineticPrimitives';
 import { GotyBadge } from './GotyBadge';
+import { setTrailerDucking } from '../utils/ambientAudioEngine';
 
 interface QuickViewModalProps {
   game: StudioGame | null;
@@ -167,6 +170,20 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
     () => (game ? estimateGamePerformanceTag(pcRig, game, minSpecs, recSpecs) : null),
     [pcRig, game, minSpecs, recSpecs]
   );
+
+  const youtubeDuckActive = Boolean(
+    game &&
+      mediaMode === 'trailer' &&
+      !(details?.trailers && details.trailers.length > 0) &&
+      game.youtubeTrailerId
+  );
+
+  useEffect(() => {
+    setTrailerDucking('quickview-yt', youtubeDuckActive);
+    return () => {
+      setTrailerDucking('quickview-yt', false);
+    };
+  }, [youtubeDuckActive]);
 
   if (!game || !studio) return null;
 
@@ -382,13 +399,23 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                     <MonitorCheck className="w-3.5 h-3.5 text-[#7C3AED] dark:text-[#C084FC]" />
                     Can Your PC Run This?
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setRigModalOpen(true)}
-                    className="text-[11px] font-semibold text-[#6D28D9] dark:text-[#C084FC] hover:underline"
-                  >
-                    {rigConfigured ? 'Edit PC Specs' : 'Enter PC Specs'}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setRigModalOpen(true)}
+                      className="text-[11px] font-semibold text-amber-700 dark:text-amber-300 hover:underline"
+                    >
+                      Test-Drive
+                    </button>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <button
+                      type="button"
+                      onClick={() => setRigModalOpen(true)}
+                      className="text-[11px] font-semibold text-[#6D28D9] dark:text-[#C084FC] hover:underline"
+                    >
+                      {rigConfigured ? 'Edit PC Specs' : 'Enter PC Specs'}
+                    </button>
+                  </div>
                 </div>
 
                 {rigReport ? (
@@ -420,6 +447,9 @@ export const QuickViewModal: React.FC<QuickViewModalProps> = ({
                   </p>
                 )}
               </div>
+
+              {/* Is the PC Port Fixed Yet? (Compact) */}
+              <PortHealthBadge info={getGamePortHealth(game, studio.id)} compact />
 
               {/* Subscription & Historical Low Intelligence */}
               {(subs.length > 0 || histLow?.cheapestPriceEverUsd != null) && (

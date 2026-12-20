@@ -13,7 +13,7 @@ import {
 import { db, OperationType, reportFirestoreError } from '../lib/firebase';
 import { useAuth } from './AuthContext';
 import { usePreferences } from './PreferencesContext';
-import type { PcRigProfile } from '../utils/pcCompatibility';
+import { TEST_DRIVE_BUILD_PRESETS, type PcRigProfile } from '../utils/pcCompatibility';
 
 export type BacklogStatus = 'wishlist' | 'up_next' | 'playing' | 'played' | 'dropped';
 
@@ -103,7 +103,13 @@ function readStoredSteamSync(): SteamProfileSyncState | null {
 
 interface GamerToolsContextValue {
   pcRig: PcRigProfile;
+  savedPcRig: PcRigProfile;
   setPcRig: (rig: PcRigProfile) => void;
+  isSimulatingRig: boolean;
+  simulatedBuildId: string | null;
+  simulatedBuildLabel: string | null;
+  startRigSimulation: (presetId: string) => void;
+  exitRigSimulation: () => void;
   rigModalOpen: boolean;
   setRigModalOpen: (open: boolean) => void;
 
@@ -141,13 +147,44 @@ interface GamerToolsContextValue {
 
   liveEpicFreeTitles: string[];
   setLiveEpicFreeTitles: (titles: string[]) => void;
+
+  wrappedModalOpen: boolean;
+  setWrappedModalOpen: (open: boolean) => void;
+  myReviewsCount: number;
+  myHelpfulVotesCount: number;
+  refreshProgressionStats: () => Promise<void>;
 }
 
 const GamerToolsContext = createContext<GamerToolsContextValue | null>(null);
 
 export function GamerToolsProvider({ children }: { children: React.ReactNode }) {
   const { authReady, user } = useAuth();
-  const { pcRig, setPcRig, steamProfileInput, setSteamProfileInput } = usePreferences();
+  const { pcRig: savedPcRig, setPcRig: setSavedPcRig, steamProfileInput, setSteamProfileInput } = usePreferences();
+  const [simulatedBuildId, setSimulatedBuildId] = useState<string | null>(null);
+  const simulatedPreset = simulatedBuildId
+    ? TEST_DRIVE_BUILD_PRESETS.find((p) => p.id === simulatedBuildId) || null
+    : null;
+  const pcRig = simulatedPreset ? simulatedPreset.rig : savedPcRig;
+  const isSimulatingRig = Boolean(simulatedPreset);
+  const simulatedBuildLabel = simulatedPreset ? simulatedPreset.name : null;
+
+  const setPcRig = useCallback(
+    (rig: PcRigProfile) => {
+      setSimulatedBuildId(null);
+      setSavedPcRig(rig);
+    },
+    [setSavedPcRig]
+  );
+
+  const startRigSimulation = useCallback((presetId: string) => {
+    const found = TEST_DRIVE_BUILD_PRESETS.find((p) => p.id === presetId);
+    if (found) setSimulatedBuildId(found.id);
+  }, []);
+
+  const exitRigSimulation = useCallback(() => {
+    setSimulatedBuildId(null);
+  }, []);
+
   const [rigModalOpen, setRigModalOpen] = useState(false);
 
   const [backlogMap, setBacklogMap] = useState<Record<string, BacklogEntry>>(() => readStoredBacklog());
@@ -168,6 +205,54 @@ export function GamerToolsProvider({ children }: { children: React.ReactNode }) 
     return window.localStorage.getItem(HIDE_OWNED_STORAGE_KEY) === '1';
   });
   const [liveEpicFreeTitles, setLiveEpicFreeTitles] = useState<string[]>([]);
+  const [wrappedModalOpen, setWrappedModalOpen] = useState(false);
+  const [myReviewsCount, setMyReviewsCount] = useState(0);
+  const [myHelpfulVotesCount, setMyHelpfulVotesCount] = useState(0);
+
+  const refreshProgressionStats = useCallback(async () => {
+    if (!user || !user.emailVerified) {
+      setMyReviewsCount(0);
+      setMyHelpfulVotesCount(0);
+      return;
+    }
+    try {
+      const reviewsQuery = query(
+        collection(db, 'gameReviews'),
+        where('authorUid', '==', user.uid),
+        where('rating', '>=', 1),
+        where('rating', '<=', 5),
+        limit(100)
+      );
+      const revSnap = await getDocs(reviewsQuery);
+      setMyReviewsCount(revSnap.size);
+      const reviewIds = revSnap.docs.map((d) => d.id);
+      if (reviewIds.length === 0) {
+        setMyHelpfulVotesCount(0);
+        return;
+      }
+      let totalVotes = 0;
+      for (let i = 0; i < Math.min(reviewIds.length, 30); i += 10) {
+        const chunk = reviewIds.slice(i, i + 10);
+        const votesSnap = await getDocs(
+          query(
+            collection(db, 'gameReviewVotes'),
+            where('reviewId', 'in', chunk),
+            where('voteType', '==', 'helpful'),
+            limit(200)
+          )
+        );
+        totalVotes += votesSnap.size;
+      }
+      setMyHelpfulVotesCount(totalVotes);
+    } catch (err) {
+      reportFirestoreError(err, OperationType.LIST, 'gameReviews');
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!authReady) return;
+    void refreshProgressionStats();
+  }, [authReady, refreshProgressionStats]);
 
   useEffect(() => {
     try {
@@ -348,11 +433,11 @@ export function GamerToolsProvider({ children }: { children: React.ReactNode }) 
     const payload = {
       exportedAt: new Date().toISOString(),
       source: "GAMER's PARADISE",
-      pcRig,
+      pcRig: savedPcRig,
       backlog: Object.values(backlogMap),
     };
     return JSON.stringify(payload, null, 2);
-  }, [backlogMap, pcRig]);
+  }, [backlogMap, savedPcRig]);
 
   const exportBacklogCsv = useCallback(() => {
     const rows = ['gameId,title,status,updatedAt'];
@@ -442,7 +527,13 @@ export function GamerToolsProvider({ children }: { children: React.ReactNode }) 
     <GamerToolsContext.Provider
       value={{
         pcRig,
+        savedPcRig,
         setPcRig,
+        isSimulatingRig,
+        simulatedBuildId,
+        simulatedBuildLabel,
+        startRigSimulation,
+        exitRigSimulation,
         rigModalOpen,
         setRigModalOpen,
         backlogMap,
@@ -471,6 +562,11 @@ export function GamerToolsProvider({ children }: { children: React.ReactNode }) 
         clearSteamSync,
         liveEpicFreeTitles,
         setLiveEpicFreeTitles,
+        wrappedModalOpen,
+        setWrappedModalOpen,
+        myReviewsCount,
+        myHelpfulVotesCount,
+        refreshProgressionStats,
       }}
     >
       {children}

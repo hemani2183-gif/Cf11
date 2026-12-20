@@ -16,6 +16,13 @@ import {
   type TargetResolution,
 } from '../utils/pcCompatibility';
 import { setUiAudioEnabled, setUiAudioReducedMotion } from '../utils/uiAudio';
+import {
+  getYesterdayDateKey,
+  isValidAvatarFrameId,
+  readDailyLocalStats,
+  writeDailyLocalStats,
+  type AvatarFrameId,
+} from '../utils/progression';
 
 export type ThemeMode = 'dark' | 'light';
 export type LayoutMode = 'grid' | 'compact';
@@ -99,6 +106,10 @@ interface StoredPreferences {
   accentColor: AccentColorId;
   layoutMode: LayoutMode;
   showSideCharacters: boolean;
+  selectedFrameId: AvatarFrameId;
+  dailyStreak: number;
+  dailySolvedCount: number;
+  lastDailyDate: string;
 }
 
 const STORAGE_KEY = 'gp_user_prefs_v1';
@@ -140,6 +151,10 @@ const DEFAULT_PREFS: StoredPreferences = {
   accentColor: 'violet',
   layoutMode: 'grid',
   showSideCharacters: true,
+  selectedFrameId: 'player-one',
+  dailyStreak: 0,
+  dailySolvedCount: 0,
+  lastDailyDate: '',
 };
 
 function clampScale(raw: number): number {
@@ -177,13 +192,29 @@ function sanitizeRig(raw: Partial<PcRigProfile> | undefined | null): PcRigProfil
   };
 }
 
+function clampDailyCount(raw: number): number {
+  if (!Number.isFinite(raw)) return 0;
+  return Math.min(9999, Math.max(0, Math.floor(raw)));
+}
+
+function sanitizeDateKey(val: unknown): string {
+  return typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
+}
+
 function readLocalPrefs(): StoredPreferences {
   if (typeof window === 'undefined') return DEFAULT_PREFS;
   try {
+    const dailyStats = readDailyLocalStats();
     const raw = window.localStorage.getItem(STORAGE_KEY);
     const legacyRig = readLegacyRig();
     if (!raw) {
-      return legacyRig ? { ...DEFAULT_PREFS, pcRig: legacyRig } : DEFAULT_PREFS;
+      return {
+        ...DEFAULT_PREFS,
+        pcRig: legacyRig || DEFAULT_PC_RIG,
+        dailyStreak: clampDailyCount(dailyStats.streak),
+        dailySolvedCount: clampDailyCount(dailyStats.solvedCount),
+        lastDailyDate: sanitizeDateKey(dailyStats.lastDailyDate),
+      };
     }
     const parsed = JSON.parse(raw) as Partial<StoredPreferences>;
     return {
@@ -206,6 +237,15 @@ function readLocalPrefs(): StoredPreferences {
       accentColor: isAccentColor(parsed.accentColor) ? parsed.accentColor : 'violet',
       layoutMode: parsed.layoutMode === 'compact' ? 'compact' : 'grid',
       showSideCharacters: parsed.showSideCharacters !== false,
+      selectedFrameId: isValidAvatarFrameId(parsed.selectedFrameId)
+        ? parsed.selectedFrameId
+        : 'player-one',
+      dailyStreak: clampDailyCount(Math.max(Number(parsed.dailyStreak ?? 0), dailyStats.streak)),
+      dailySolvedCount: clampDailyCount(
+        Math.max(Number(parsed.dailySolvedCount ?? 0), dailyStats.solvedCount)
+      ),
+      lastDailyDate:
+        sanitizeDateKey(parsed.lastDailyDate) || sanitizeDateKey(dailyStats.lastDailyDate),
     };
   } catch {
     return DEFAULT_PREFS;
@@ -229,6 +269,10 @@ interface PreferencesContextValue {
   uiAudioEnabled: boolean;
   layoutMode: LayoutMode;
   showSideCharacters: boolean;
+  selectedFrameId: AvatarFrameId;
+  dailyStreak: number;
+  dailySolvedCount: number;
+  lastDailyDate: string;
   syncingPrefs: boolean;
   setThemeMode: (mode: ThemeMode) => void;
   toggleThemeMode: () => void;
@@ -245,6 +289,8 @@ interface PreferencesContextValue {
   setUiAudio: (enabled: boolean) => void;
   setLayoutMode: (layout: LayoutMode) => void;
   setShowSideCharacters: (show: boolean) => void;
+  setSelectedFrameId: (frameId: AvatarFrameId) => void;
+  recordDailyPuzzleWin: (dateKey: string) => void;
   resetPreferences: () => void;
 }
 
@@ -299,6 +345,11 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
       window.localStorage.setItem(LEGACY_RIG_KEY, JSON.stringify(prefs.pcRig));
       window.localStorage.setItem(UX_POLISH_STORAGE_KEY, JSON.stringify(uxPolish));
+      writeDailyLocalStats({
+        streak: prefs.dailyStreak,
+        solvedCount: prefs.dailySolvedCount,
+        lastDailyDate: prefs.lastDailyDate,
+      });
     } catch {
       // Ignore storage quota exceptions
     }
@@ -352,6 +403,21 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
           layoutMode: d.layoutMode === 'compact' || d.layoutMode === 'grid' ? d.layoutMode : prev.layoutMode,
           showSideCharacters:
             typeof d.showSideCharacters === 'boolean' ? d.showSideCharacters : prev.showSideCharacters,
+          selectedFrameId: isValidAvatarFrameId(d.selectedFrameId)
+            ? d.selectedFrameId
+            : prev.selectedFrameId,
+          dailyStreak:
+            typeof d.dailyStreak === 'number'
+              ? clampDailyCount(Math.max(d.dailyStreak, prev.dailyStreak))
+              : prev.dailyStreak,
+          dailySolvedCount:
+            typeof d.dailySolvedCount === 'number'
+              ? clampDailyCount(Math.max(d.dailySolvedCount, prev.dailySolvedCount))
+              : prev.dailySolvedCount,
+          lastDailyDate:
+            sanitizeDateKey(d.lastDailyDate) > prev.lastDailyDate
+              ? sanitizeDateKey(d.lastDailyDate)
+              : prev.lastDailyDate,
         }));
       })
       .catch((err) => {
@@ -391,6 +457,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
               accentColor: nextPrefs.accentColor,
               layoutMode: nextPrefs.layoutMode,
               showSideCharacters: nextPrefs.showSideCharacters,
+              selectedFrameId: nextPrefs.selectedFrameId,
+              dailyStreak: clampDailyCount(nextPrefs.dailyStreak),
+              dailySolvedCount: clampDailyCount(nextPrefs.dailySolvedCount),
+              lastDailyDate: sanitizeDateKey(nextPrefs.lastDailyDate),
               updatedAt: serverTimestamp(),
             },
             { merge: true }
@@ -533,12 +603,43 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
     [updatePrefs]
   );
 
+  const setSelectedFrameId = useCallback(
+    (frameId: AvatarFrameId) => {
+      if (!isValidAvatarFrameId(frameId)) return;
+      updatePrefs((prev) => ({ ...prev, selectedFrameId: frameId }));
+    },
+    [updatePrefs]
+  );
+
+  const recordDailyPuzzleWin = useCallback(
+    (dateKey: string) => {
+      const safeDate = sanitizeDateKey(dateKey);
+      if (!safeDate) return;
+      updatePrefs((prev) => {
+        if (prev.lastDailyDate === safeDate) return prev;
+        const yesterday = getYesterdayDateKey(safeDate);
+        const nextStreak = prev.lastDailyDate === yesterday ? prev.dailyStreak + 1 : 1;
+        return {
+          ...prev,
+          dailyStreak: clampDailyCount(nextStreak),
+          dailySolvedCount: clampDailyCount(prev.dailySolvedCount + 1),
+          lastDailyDate: safeDate,
+        };
+      });
+    },
+    [updatePrefs]
+  );
+
   const resetPreferences = useCallback(() => {
     setUxPolish({ oledBlack: false, reducedMotion: false, uiAudioEnabled: false });
     updatePrefs((prev) => ({
       ...DEFAULT_PREFS,
       pcRig: prev.pcRig,
       steamProfileInput: prev.steamProfileInput,
+      selectedFrameId: prev.selectedFrameId,
+      dailyStreak: prev.dailyStreak,
+      dailySolvedCount: prev.dailySolvedCount,
+      lastDailyDate: prev.lastDailyDate,
     }));
   }, [updatePrefs]);
 
@@ -574,6 +675,10 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         uiAudioEnabled: uxPolish.uiAudioEnabled,
         layoutMode: prefs.layoutMode,
         showSideCharacters: prefs.showSideCharacters,
+        selectedFrameId: prefs.selectedFrameId,
+        dailyStreak: prefs.dailyStreak,
+        dailySolvedCount: prefs.dailySolvedCount,
+        lastDailyDate: prefs.lastDailyDate,
         syncingPrefs,
         setThemeMode,
         toggleThemeMode,
@@ -590,6 +695,8 @@ export function PreferencesProvider({ children }: { children: React.ReactNode })
         setUiAudio,
         setLayoutMode,
         setShowSideCharacters,
+        setSelectedFrameId,
+        recordDailyPuzzleWin,
         resetPreferences,
       }}
     >

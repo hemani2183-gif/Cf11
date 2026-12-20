@@ -170,6 +170,35 @@ function resolveFreeEndMs(endDate: string, nowMs: number): number {
   return target.getTime();
 }
 
+interface SeasonalSaleEvent {
+  name: string;
+  startMs: number;
+  note: string;
+}
+
+function getNextSteamSeasonalSale(nowMs: number): SeasonalSaleEvent {
+  const year = new Date(nowMs).getUTCFullYear();
+  const makeSchedule = (y: number): SeasonalSaleEvent[] => [
+    { name: 'Steam Spring Sale', startMs: Date.UTC(y, 2, 13, 17, 0, 0), note: 'Major seasonal discounts across PC favorites' },
+    { name: 'Steam Summer Sale', startMs: Date.UTC(y, 5, 26, 17, 0, 0), note: 'Biggest annual Steam discount event' },
+    { name: 'Steam Autumn Sale', startMs: Date.UTC(y, 8, 29, 17, 0, 0), note: 'Fall blockbuster deals & Steam Awards' },
+    { name: 'Steam Winter Sale', startMs: Date.UTC(y, 11, 18, 18, 0, 0), note: 'Holiday blowout discounts & year-end lows' },
+  ];
+  const candidates = [...makeSchedule(year), ...makeSchedule(year + 1)];
+  return candidates.find((evt) => evt.startMs > nowMs) || candidates[candidates.length - 1];
+}
+
+function formatFullCountdown(targetMs: number, nowMs: number): { days: string; hours: string; mins: string; secs: string } {
+  const diffSec = Math.max(0, Math.floor((targetMs - nowMs) / 1000));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return {
+    days: String(Math.floor(diffSec / 86400)),
+    hours: pad(Math.floor((diffSec % 86400) / 3600)),
+    mins: pad(Math.floor((diffSec % 3600) / 60)),
+    secs: pad(diffSec % 60),
+  };
+}
+
 const CardThumbnail: React.FC<{
   src: string | null;
   alt: string;
@@ -227,10 +256,37 @@ export const NewsAndDealsSection: React.FC = () => {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    if (activeTab !== 'deals' && activeTab !== 'free') return;
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [activeTab]);
+  }, []);
+
+  const nextSteamSale = useMemo(() => getNextSteamSeasonalSale(nowMs), [nowMs]);
+  const saleClock = useMemo(
+    () => formatFullCountdown(nextSteamSale.startMs, nowMs),
+    [nextSteamSale.startMs, nowMs]
+  );
+
+  const freeRadarItems = useMemo(() => {
+    const activeFree = (feed?.freeItems || [])
+      .filter((f) => f.status === 'Free Now')
+      .slice(0, 2)
+      .map((f) => ({
+        id: f.id,
+        title: f.title,
+        label: f.store,
+        url: f.url,
+      }));
+    const freeWeekendNews = (feed?.news || [])
+      .filter((n) => /free\s*(weekend|to play|trial|claim)/i.test(n.title))
+      .slice(0, 2)
+      .map((n) => ({
+        id: n.id,
+        title: n.title,
+        label: 'Free Weekend / Trial',
+        url: n.url,
+      }));
+    return [...activeFree, ...freeWeekendNews].slice(0, 3);
+  }, [feed?.freeItems, feed?.news]);
 
   const [alertPrefs, setAlertPrefs] = useState<DealAlertPrefs>(() => readDealAlertPrefs());
   const [newWatchTitle, setNewWatchTitle] = useState('');
@@ -417,6 +473,93 @@ export const NewsAndDealsSection: React.FC = () => {
               <ExternalLink className="w-3 h-3 text-[#6D28D9] dark:text-[#C084FC]" />
             </a>
           ))}
+        </div>
+      </div>
+
+      {/* Live Steam Seasonal Sale Countdown & Free Weekend Radar */}
+      <div className="fluent-acrylic rounded-2xl p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center border border-purple-400/20">
+        <div className="lg:col-span-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#6D28D9] dark:text-[#C084FC]">
+              <CalendarClock className="w-3.5 h-3.5 shrink-0" />
+              Next Steam Seasonal Sale
+            </div>
+            <div className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+              {nextSteamSale.name}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {nextSteamSale.note}
+            </div>
+          </div>
+
+          <div
+            aria-label={`Countdown to ${nextSteamSale.name}`}
+            className="flex items-center gap-1.5 font-mono tabular-nums shrink-0"
+          >
+            {[
+              { val: saleClock.days, unit: 'D' },
+              { val: saleClock.hours, unit: 'H' },
+              { val: saleClock.mins, unit: 'M' },
+              { val: saleClock.secs, unit: 'S' },
+            ].map((cell) => (
+              <div
+                key={cell.unit}
+                className="min-w-[42px] rounded-lg border border-purple-400/30 bg-[#7C3AED]/10 dark:bg-white/[0.05] px-2 py-1.5 text-center"
+              >
+                <div className="text-sm font-bold text-slate-900 dark:text-white leading-none">
+                  {cell.val}
+                </div>
+                <div className="text-[9px] text-[#6D28D9] dark:text-[#C084FC] mt-0.5">
+                  {cell.unit}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="lg:col-span-6 lg:border-l lg:border-slate-200 dark:lg:border-white/[0.08] lg:pl-5 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="inline-flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">
+              <Sparkles className="w-3.5 h-3.5 shrink-0" />
+              Free Weekend &amp; Play Free Radar
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab('free')}
+              className="text-[11px] font-semibold text-[#6D28D9] dark:text-[#C084FC] hover:underline"
+            >
+              View All Free →
+            </button>
+          </div>
+          {freeRadarItems.length > 0 ? (
+            <div className="flex flex-wrap gap-2">
+              {freeRadarItems.map((item) => (
+                <a
+                  key={item.id}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 transition-colors max-w-full"
+                >
+                  <span className="truncate max-w-[190px]">{item.title}</span>
+                  <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+                </a>
+              ))}
+            </div>
+          ) : (
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              No active Steam Free Weekends spotted yet — check Epic&apos;s weekly free rotation and{' '}
+              <a
+                href="https://store.steampowered.com/genre/Free%20to%20Play/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#6D28D9] dark:text-[#C084FC] hover:underline"
+              >
+                Steam Free-to-Play
+              </a>
+              .
+            </div>
+          )}
         </div>
       </div>
 

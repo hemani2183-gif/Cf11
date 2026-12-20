@@ -8,8 +8,6 @@ import {
   Search,
   Settings,
   Upload,
-  Volume2,
-  VolumeX,
   X,
 } from 'lucide-react';
 import { type ReleaseCategory } from '../types/release';
@@ -19,7 +17,8 @@ import { usePreferences } from '../context/PreferencesContext';
 import { useGamerTools } from '../context/GamerToolsContext';
 import { SettingsMenu } from './SettingsMenu';
 import { GlobalGameSearchBar } from './GlobalGameSearchBar';
-import { playClickSnap, setUiAudioEnabled } from '../utils/uiAudio';
+import { AmbientAudioDock } from './AmbientAudioDock';
+import { AvatarWithFrame } from './AvatarWithFrame';
 
 interface TopBarProps {
   isOwner: boolean;
@@ -32,6 +31,7 @@ interface TopBarProps {
   onBrowseAllWithQuery?: (query: string) => void;
   onOpenCommandPalette?: () => void;
   onOpenUpload: () => void;
+  onOpenCuration?: () => void;
   onSignIn: () => void;
 }
 
@@ -46,9 +46,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   onBrowseAllWithQuery,
   onOpenCommandPalette,
   onOpenUpload,
+  onOpenCuration,
   onSignIn,
 }) => {
-  const { selectedAvatar, uiAudioEnabled, setUiAudio } = usePreferences();
+  const { selectedAvatar, selectedFrameId } = usePreferences();
   const {
     backlogMap,
     setBacklogDrawerOpen,
@@ -208,29 +209,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                const next = !uiAudioEnabled;
-                setUiAudioEnabled(next);
-                setUiAudio(next);
-                if (next) playClickSnap();
-              }}
-              aria-pressed={uiAudioEnabled}
-              aria-label={uiAudioEnabled ? 'Mute UI sound effects' : 'Enable UI sound effects'}
-              title={uiAudioEnabled ? 'UI Sound Effects: On (Click to mute)' : 'UI Sound Effects: Muted (Click to enable subtle hover & wheel ticks)'}
-              className={`inline-flex items-center justify-center rounded-xl p-1.5 text-xs transition-colors shrink-0 ${
-                uiAudioEnabled
-                  ? 'bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#E9D5FF]'
-                  : 'text-slate-500 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-white/[0.08] hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {uiAudioEnabled ? (
-                <Volume2 className="w-4 h-4 shrink-0" />
-              ) : (
-                <VolumeX className="w-4 h-4 shrink-0" />
-              )}
-            </button>
+            <AmbientAudioDock />
 
             {isOwner && (
               <button
@@ -251,11 +230,11 @@ export const TopBar: React.FC<TopBarProps> = ({
                 aria-label="Open profile and settings menu"
                 className="inline-flex items-center gap-1.5 rounded-full sm:rounded-xl border border-slate-200 dark:border-purple-300/20 bg-slate-100/90 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/[0.12] pl-1 pr-2 sm:pl-1.5 sm:pr-2.5 py-1 text-xs font-medium text-slate-800 dark:text-slate-100 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#A855F7]"
               >
-                <img
+                <AvatarWithFrame
                   src={selectedAvatar.portraitUrl}
                   alt={selectedAvatar.characterName}
-                  referrerPolicy="no-referrer"
-                  className="w-6 h-6 rounded-full object-cover object-top bg-gradient-to-b from-[#2A1F47] to-[#110E1A] border border-[#7C3AED]/50 dark:border-[#C084FC]/60 shrink-0"
+                  frameId={selectedFrameId}
+                  size="xs"
                 />
                 <span className="hidden md:inline max-w-[140px] truncate">
                   {userName || selectedAvatar.characterName.split(' ')[0]}
@@ -337,6 +316,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
         onOpenUpload={onOpenUpload}
+        onOpenCuration={onOpenCuration}
       />
     </>
   );
